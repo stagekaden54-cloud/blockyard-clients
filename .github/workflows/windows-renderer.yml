@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - windows-native-renderer
 
 jobs:
   windows-client:
