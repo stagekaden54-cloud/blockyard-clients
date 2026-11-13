@@ -33,13 +33,35 @@ void drawAvatar(const Model& cube, const game::Player& player) {
                     Vector3{width, height, depth}, tint);
     };
 
-    // Simple blocky placeholder avatar; account avatar cosmetics can be added later.
-    piece(-0.5F, 1.0F, 0.0F, 1.0F, 2.0F, 1.0F, Color{54, 105, 190, 255});
-    piece( 0.5F, 1.0F, 0.0F, 1.0F, 2.0F, 1.0F, Color{54, 105, 190, 255});
-    piece(0.0F, 3.0F, 0.0F, 2.0F, 2.0F, 1.0F, Color{42, 116, 214, 255});
-    piece(-1.5F, 3.0F, 0.0F, 1.0F, 2.0F, 1.0F, GOLD);
-    piece( 1.5F, 3.0F, 0.0F, 1.0F, 2.0F, 1.0F, GOLD);
-    piece(0.0F, 4.5F, 0.0F, 1.5F, 1.5F, 1.5F, Color{235, 190, 137, 255});
+    // Classic 2016-style block avatar: yellow head/arms, blue torso, green legs.
+    piece(-0.5F, 1.0F, 0.0F, 1.0F, 2.0F, 1.0F, Color{38, 92, 190, 255});
+    piece( 0.5F, 1.0F, 0.0F, 1.0F, 2.0F, 1.0F, Color{38, 92, 190, 255});
+    piece(0.0F, 3.0F, 0.0F, 2.0F, 2.0F, 1.0F, Color{30, 95, 190, 255});
+    piece(-1.5F, 3.0F, 0.0F, 1.0F, 2.0F, 1.0F, Color{245, 190, 35, 255});
+    piece( 1.5F, 3.0F, 0.0F, 1.0F, 2.0F, 1.0F, Color{245, 190, 35, 255});
+    piece(0.0F, 4.5F, 0.0F, 1.5F, 1.5F, 1.5F, Color{255, 205, 55, 255});
+}
+
+void drawClassicBaseplate(const Model& cube, const std::string& baseColor) {
+    const Color grass = parseColor(baseColor);
+    DrawPlane(Vector3{0.0F, -0.08F, 0.0F}, Vector2{512.0F, 512.0F}, grass);
+
+    // A restrained stud pattern evokes the old Baseplate template without
+    // creating thousands of expensive mesh submissions.
+    const Color studColor{
+        static_cast<unsigned char>(std::min(255, static_cast<int>(grass.r) + 18)),
+        static_cast<unsigned char>(std::min(255, static_cast<int>(grass.g) + 18)),
+        static_cast<unsigned char>(std::min(255, static_cast<int>(grass.b) + 18)),
+        255
+    };
+    for (int x = -31; x <= 31; ++x) {
+        for (int z = -31; z <= 31; ++z) {
+            const Vector3 position{static_cast<float>(x) * 8.0F, 0.015F,
+                                   static_cast<float>(z) * 8.0F};
+            DrawModelEx(cube, position, Vector3{0.0F, 1.0F, 0.0F}, 0.0F,
+                        Vector3{0.62F, 0.12F, 0.62F}, studColor);
+        }
+    }
 }
 
 } // namespace
@@ -78,11 +100,10 @@ void Renderer::draw(const BlockyardMap& map, const game::Player& player, float d
     camera_.position = Vector3Lerp(camera_.position, desiredPosition, blend);
 
     BeginDrawing();
-    ClearBackground(Color{158, 204, 235, 255});
+    ClearBackground(Color{135, 190, 235, 255});
     BeginMode3D(camera_);
 
-    DrawPlane(Vector3{0.0F, -0.08F, 0.0F}, Vector2{2048.0F, 2048.0F}, parseColor(map.baseColor));
-    DrawGrid(40, 4.0F);
+    drawClassicBaseplate(cube_, map.baseColor);
 
     for (const MapPart& part : map.parts) {
         const Vector3 position{part.x, part.y, part.z};
@@ -98,14 +119,18 @@ void Renderer::draw(const BlockyardMap& map, const game::Player& player, float d
     drawAvatar(cube_, player);
     EndMode3D();
 
-    DrawFPS(16, 16);
-    DrawText("WASD move | SPACE jump | Mouse wheel camera distance",
+    // Compact classic-style client overlay.
+    DrawRectangle(12, 12, 174, 34, Color{245, 245, 245, 225});
+    DrawRectangleLines(12, 12, 174, 34, Color{90, 90, 90, 255});
+    DrawText("BLOCKYARD", 22, 20, 20, Color{45, 75, 115, 255});
+    DrawFPS(16, 56);
+    DrawText("WASD move | SPACE jump | Mouse wheel camera",
              16, GetScreenHeight() - 30, 16, DARKGRAY);
     DrawText(TextFormat("Map parts: %i", static_cast<int>(map.parts.size())),
-             16, 42, 18, DARKGRAY);
+             16, 80, 18, DARKGRAY);
     DrawText(TextFormat("Coins: %i   Deaths: %i   Wins: %i",
                         player.coins, player.deaths, player.wins),
-             16, 66, 18, DARKGRAY);
+             16, 104, 18, DARKGRAY);
     EndDrawing();
 }
 
