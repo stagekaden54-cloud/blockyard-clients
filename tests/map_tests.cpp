@@ -9,15 +9,16 @@ int main() {
         blockyard::loadMapFromJson("assets/maps/starter.json");
 
     assert(map.version == 1);
-    assert(map.baseColor == "#5a8f4e");
-    assert(map.parts.size() == 4);
+    assert(map.baseColor == "#3b8f45");
+    assert(map.parts.size() == 1);
     assert(map.parts.front().kind == "spawn");
-    assert(std::abs(map.parts[1].width - 8.0F) < 0.001F);
+    assert(std::abs(map.parts.front().width - 6.0F) < 0.001F);
 
     const blockyard::BlockyardMap fallback = blockyard::makeStarterMap();
-    assert(fallback.parts.size() == 4);
-    assert(fallback.parts.back().kind == "coin");
+    assert(fallback.parts.size() == 1);
+    assert(fallback.parts.front().kind == "spawn");
+    assert(fallback.baseColor == "#3b8f45");
 
-    std::cout << "Blockyard map loader tests passed.\n";
+    std::cout << "Blockyard classic starter map tests passed.\n";
     return 0;
 }
