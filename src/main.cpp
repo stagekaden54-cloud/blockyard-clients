@@ -77,6 +77,7 @@ int main(int argc, char** argv) {
         blockyard::Renderer renderer;
         constexpr double fixedStep = 1.0 / 60.0;
         double accumulator = 0.0;
+        bool jumpPending = false;
 
         while (!WindowShouldClose()) {
             const float frameTime = std::min(GetFrameTime(), 0.1F);
@@ -87,12 +88,12 @@ int main(int argc, char** argv) {
                                (IsKeyDown(KEY_A) ? 1.0 : 0.0);
             input.directionZ = (IsKeyDown(KEY_W) ? 1.0 : 0.0) -
                                (IsKeyDown(KEY_S) ? 1.0 : 0.0);
-            bool jumpRequested = IsKeyPressed(KEY_SPACE);
+            jumpPending = jumpPending || IsKeyPressed(KEY_SPACE);
 
             while (accumulator >= fixedStep) {
-                input.jump = jumpRequested;
+                input.jump = jumpPending;
                 (void)blockyard::game::stepPlayer(player, world, input, fixedStep);
-                jumpRequested = false;
+                jumpPending = false;
                 accumulator -= fixedStep;
             }
 
