@@ -1,4 +1,4 @@
-name: Windows C++ build
+name: Client build and tests
 
 on:
   push:
@@ -14,7 +14,22 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  portable-physics:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure portable modules
+        run: cmake -S . -B build -DBUILD_TESTING=ON
+
+      - name: Build physics library and tests
+        run: cmake --build build --parallel
+
+      - name: Run physics tests
+        run: ctest --test-dir build --output-on-failure
+
+  windows-msvc:
     runs-on: windows-latest
     steps:
       - name: Check out source
@@ -25,3 +40,6 @@ jobs:
 
       - name: Compile Release
         run: cmake --build build --config Release --parallel
+
+      - name: Run physics tests
+        run: ctest --test-dir build -C Release --output-on-failure
