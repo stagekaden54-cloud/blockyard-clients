@@ -6,6 +6,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace blockyard {
 namespace {
@@ -47,6 +48,12 @@ using Json = nlohmann::json;
 BlockyardMap loadMapFromJson(const std::string& path) {
     std::ifstream input(path, std::ios::binary);
     if (!input) throw std::runtime_error("Could not open map file: " + path);
+    input.seekg(0, std::ios::end);
+    const std::streamoff byteCount = input.tellg();
+    if (byteCount < 0 || byteCount > 120 * 1024) {
+        throw std::runtime_error("Map file exceeds the 120 KiB size limit.");
+    }
+    input.seekg(0, std::ios::beg);
 
     Json root;
     input >> root;
@@ -91,7 +98,9 @@ BlockyardMap loadMapFromJson(const std::string& path) {
         part.width = readNumber(source, "w", 0.5F, 256.0F);
         part.height = readNumber(source, "h", 0.5F, 256.0F);
         part.depth = readNumber(source, "d", 0.5F, 256.0F);
-        part.rotationDegrees = readNumber(source, "r", 0.0F, 359.0F);
+        const float rawRotation = readNumber(source, "r", -3.0e38F, 3.0e38F);
+        part.rotationDegrees = std::fmod(std::round(rawRotation), 360.0F);
+        if (part.rotationDegrees < 0.0F) part.rotationDegrees += 360.0F;
         map.parts.push_back(std::move(part));
     }
 
