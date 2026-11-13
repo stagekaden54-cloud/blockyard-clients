@@ -1,0 +1,25 @@
+name: Windows native renderer
+
+on:
+  push:
+    branches:
+      - windows-native-renderer
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure x64 build
+        run: cmake -S . -B build -A x64 -DBUILD_TESTING=ON
+
+      - name: Build native client and tests
+        run: cmake --build build --config Release --parallel
+
+      - name: Run physics tests
+        run: ctest --test-dir build -C Release --output-on-failure
