@@ -69,7 +69,7 @@ BlockyardMap loadMapFromJson(const std::string& path) {
 
     BlockyardMap map;
     map.version = 1;
-    map.baseColor = readString(root, "baseColor", "#5a8f4e");
+    map.baseColor = readString(root, "baseColor", "#3b8f45");
     if (!isHexColor(map.baseColor)) throw std::runtime_error("Map baseColor must be a #RRGGBB value.");
 
     for (const Json& source : root.at("parts")) {
@@ -109,11 +109,9 @@ BlockyardMap loadMapFromJson(const std::string& path) {
 
 BlockyardMap makeStarterMap() {
     BlockyardMap map;
+    map.baseColor = "#3b8f45";
     map.parts = {
-        {"spawn", "#3fa34d", "box", 0.0F, 0.5F, 0.0F, 6.0F, 1.0F, 6.0F, 0.0F},
-        {"block", "#d9822b", "box", 0.0F, 1.5F, 10.0F, 8.0F, 3.0F, 6.0F, 0.0F},
-        {"block", "#4a7fd1", "box", 0.0F, 3.5F, 18.0F, 8.0F, 3.0F, 6.0F, 0.0F},
-        {"coin", "#f2c21a", "box", 0.0F, 7.0F, 18.0F, 2.0F, 2.0F, 2.0F, 0.0F},
+        {"spawn", "#b8c4cf", "box", 0.0F, 0.5F, 0.0F, 6.0F, 1.0F, 6.0F, 0.0F}
     };
     return map;
 }
