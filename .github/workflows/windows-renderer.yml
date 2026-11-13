@@ -9,17 +9,32 @@ on:
       - main
 
 jobs:
-  build:
+  windows-client:
     runs-on: windows-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
       - name: Configure x64 build
-        run: cmake -S . -B build -A x64 -DBUILD_TESTING=ON
+        run: cmake -S . -B build -A x64 -DBUILD_TESTING=ON -DBUILD_NATIVE_RENDERER=ON
 
       - name: Build native client and tests
         run: cmake --build build --config Release --parallel
 
-      - name: Run physics tests
+      - name: Run tests
         run: ctest --test-dir build -C Release --output-on-failure
+
+  portable-linux-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure portable modules
+        run: cmake -S . -B build -DBUILD_TESTING=ON -DBUILD_NATIVE_RENDERER=OFF
+
+      - name: Build portable modules and tests
+        run: cmake --build build --parallel
+
+      - name: Run portable tests
+        run: ctest --test-dir build --output-on-failure
