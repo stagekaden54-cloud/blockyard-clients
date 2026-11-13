@@ -14,7 +14,7 @@ build environment from the legacy Windows client source.
 - CMake and Visual Studio 2022 preset: implemented.
 - Portable Blockyard player physics: ported from the current Blockyard engine.
 - Physics tests: passing locally on GCC 14.2 / C++20.
-- Windows MSVC build workflow: configured; GitHub Actions result not yet verified.
+- Windows MSVC x64 build and physics tests: passed in GitHub Actions run 20.
 - Native rendering, authentication, networking and playable multiplayer: not implemented yet.
 
 ### Build
