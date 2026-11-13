@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - windows-native-renderer
+      - native-local-gameplay
   pull_request:
     branches:
       - main
+      - windows-native-renderer
 
 jobs:
   windows-client:
