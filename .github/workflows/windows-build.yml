@@ -1,0 +1,27 @@
+name: Windows C++ build
+
+on:
+  push:
+    branches:
+      - windows-cpp-modernization
+  pull_request:
+    branches:
+      - main
+      - windows-cpp-modernization
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure x64 build
+        run: cmake -S . -B build -A x64
+
+      - name: Compile Release
+        run: cmake --build build --config Release --parallel
