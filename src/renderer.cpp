@@ -1,5 +1,7 @@
 #include "blockyard/renderer.hpp"
 
+#include <raymath.h>
+
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -17,7 +19,7 @@ namespace {
 
 void drawAvatar(const Model& cube, const game::Player& player) {
     const Vector3 axis{0.0F, 1.0F, 0.0F};
-    const float yawDegrees = static_cast<float>(player.yaw * RAD2DEG);
+    const float yawDegrees = static_cast<float>(player.yaw * 57.2957795131);
     const float feetY = static_cast<float>(player.y);
 
     const auto piece = [&](float x, float y, float z, float width, float height,
