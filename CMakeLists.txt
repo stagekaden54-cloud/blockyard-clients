@@ -76,4 +76,12 @@ if(BUILD_TESTING)
     target_link_libraries(blockyard-physics-tests PRIVATE blockyard-game)
     target_compile_features(blockyard-physics-tests PRIVATE cxx_std_20)
     add_test(NAME blockyard-physics COMMAND blockyard-physics-tests)
+
+    add_executable(blockyard-map-tests tests/map_tests.cpp)
+    target_link_libraries(blockyard-map-tests PRIVATE blockyard-map)
+    target_compile_features(blockyard-map-tests PRIVATE cxx_std_20)
+    add_test(NAME blockyard-map-loader COMMAND blockyard-map-tests)
+    set_tests_properties(blockyard-map-loader PROPERTIES
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
 endif()
