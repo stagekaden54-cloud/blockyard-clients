@@ -84,7 +84,7 @@ The initial protocol adapter should cover, at minimum:
 - [x] Add a minimal native Win32 application.
 - [x] Add a Visual Studio 2022 configure preset.
 - [x] Add a Windows CI build workflow.
-- [ ] Confirm the first GitHub Actions build passes.
+- [x] Confirm the first GitHub Actions build passes (Windows MSVC x64 and portable physics jobs succeeded).
 - [x] Port Blockyard player movement and collision rules into a portable C++ game module.
 - [x] Add tests for spawning, ground collision, movement, coin collection, lava respawn, jumping, checkpoints, teleporters and finishing.
 
