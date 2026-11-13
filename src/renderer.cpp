@@ -54,8 +54,8 @@ void drawClassicBaseplate(const Model& cube, const std::string& baseColor) {
         static_cast<unsigned char>(std::min(255, static_cast<int>(grass.b) + 18)),
         255
     };
-    for (int x = -31; x <= 31; ++x) {
-        for (int z = -31; z <= 31; ++z) {
+    for (int x = -16; x <= 16; ++x) {
+        for (int z = -16; z <= 16; ++z) {
             const Vector3 position{static_cast<float>(x) * 8.0F, 0.015F,
                                    static_cast<float>(z) * 8.0F};
             DrawModelEx(cube, position, Vector3{0.0F, 1.0F, 0.0F}, 0.0F,
