@@ -4,10 +4,13 @@ on:
   push:
     branches:
       - windows-cpp-modernization
+      - native-local-gameplay
+      - native-websocket-multiplayer
   pull_request:
     branches:
       - main
       - windows-cpp-modernization
+      - windows-native-renderer
   workflow_dispatch:
 
 permissions:
@@ -43,3 +46,13 @@ jobs:
 
       - name: Run physics tests
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Upload Windows x64 build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Blockyard-Windows-x64
+          path: |
+            build/Release/blockyard-windows.exe
+            assets/maps/
+          if-no-files-found: error
+          retention-days: 14
