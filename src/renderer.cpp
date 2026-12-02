@@ -37,12 +37,12 @@ void drawAvatar(const Model& cube, const game::Player& player) {
                     Vector3{width, height, depth}, tint);
     };
 
-    piece(-0.5F, 1.0F, 0.0F, 1.0F, 2.0F, 1.0F, Color{54, 105, 190, 255});
-    piece( 0.5F, 1.0F, 0.0F, 1.0F, 2.0F, 1.0F, Color{54, 105, 190, 255});
-    piece(0.0F, 3.0F, 0.0F, 2.0F, 2.0F, 1.0F, Color{42, 116, 214, 255});
-    piece(-1.5F, 3.0F, 0.0F, 1.0F, 2.0F, 1.0F, GOLD);
-    piece( 1.5F, 3.0F, 0.0F, 1.0F, 2.0F, 1.0F, GOLD);
-    piece(0.0F, 4.5F, 0.0F, 1.5F, 1.5F, 1.5F, Color{235, 190, 137, 255});
+    piece(-0.2F, 0.4F, 0.0F, 0.38F, 0.8F, 0.38F, Color{54, 72, 116, 255});
+    piece( 0.2F, 0.4F, 0.0F, 0.38F, 0.8F, 0.38F, Color{54, 72, 116, 255});
+    piece(0.0F, 1.175F, 0.0F, 0.8F, 0.75F, 0.4F, Color{42, 116, 214, 255});
+    piece(-0.55F, 1.175F, 0.0F, 0.3F, 0.75F, 0.3F, GOLD);
+    piece( 0.55F, 1.175F, 0.0F, 0.3F, 0.75F, 0.3F, GOLD);
+    piece(0.0F, 1.8F, 0.0F, 0.45F, 0.45F, 0.45F, Color{235, 190, 137, 255});
 }
 
 void drawRemoteAvatar(const Model& cube, const RemotePlayer& player) {
@@ -54,10 +54,12 @@ void drawRemoteAvatar(const Model& cube, const RemotePlayer& player) {
         static_cast<float>(player.y),
         static_cast<float>(player.z)
     };
-    DrawModelEx(cube, Vector3{feet.x, feet.y + 0.95F, feet.z}, axis, yawDegrees,
-                Vector3{0.8F, 1.9F, 0.8F}, body);
-    DrawModelEx(cube, Vector3{feet.x, feet.y + 2.15F, feet.z}, axis, yawDegrees,
-                Vector3{0.55F, 0.55F, 0.55F}, Color{235, 190, 137, 255});
+    DrawModelEx(cube, Vector3{feet.x, feet.y + 0.4F, feet.z}, axis, yawDegrees,
+                Vector3{0.76F, 0.8F, 0.38F}, Color{54, 72, 116, 255});
+    DrawModelEx(cube, Vector3{feet.x, feet.y + 1.175F, feet.z}, axis, yawDegrees,
+                Vector3{0.8F, 0.75F, 0.4F}, body);
+    DrawModelEx(cube, Vector3{feet.x, feet.y + 1.8F, feet.z}, axis, yawDegrees,
+                Vector3{0.45F, 0.45F, 0.45F}, Color{235, 190, 137, 255});
 }
 
 } // namespace
@@ -65,8 +67,8 @@ void drawRemoteAvatar(const Model& cube, const RemotePlayer& player) {
 Renderer::Renderer() {
     cube_ = LoadModelFromMesh(GenMeshCube(1.0F, 1.0F, 1.0F));
     cylinder_ = LoadModelFromMesh(GenMeshCylinder(0.5F, 1.0F, 24));
-    camera_.position = Vector3{0.0F, 10.0F, -18.0F};
-    camera_.target = Vector3{0.0F, 3.0F, 0.0F};
+    camera_.position = Vector3{0.0F, 4.0F, -18.0F};
+    camera_.target = Vector3{0.0F, 1.2F, 0.0F};
     camera_.up = Vector3{0.0F, 1.0F, 0.0F};
     camera_.fovy = 60.0F;
     camera_.projection = CAMERA_PERSPECTIVE;
@@ -89,12 +91,12 @@ void Renderer::draw(
     const float yaw = static_cast<float>(player.yaw);
     const Vector3 target{
         static_cast<float>(player.x),
-        static_cast<float>(player.y + 3.0),
+        static_cast<float>(player.y + 1.2),
         static_cast<float>(player.z)
     };
     const Vector3 desiredPosition{
         static_cast<float>(player.x) - std::sin(yaw) * cameraDistance_,
-        static_cast<float>(player.y + 9.0),
+        static_cast<float>(player.y + 3.5),
         static_cast<float>(player.z) - std::cos(yaw) * cameraDistance_
     };
     const float blend = std::clamp(deltaSeconds * 8.0F, 0.0F, 1.0F);
@@ -106,8 +108,8 @@ void Renderer::draw(
     BeginMode3D(camera_);
 
     if (map.baseplate) {
-        DrawPlane(Vector3{0.0F, -0.08F, 0.0F}, Vector2{2048.0F, 2048.0F}, parseColor(map.baseColor));
-        DrawGrid(40, 4.0F);
+        DrawPlane(Vector3{0.0F, -0.08F, 0.0F}, Vector2{128.0F, 128.0F}, parseColor(map.baseColor));
+        DrawGrid(128, 1.0F);
     }
 
     for (const MapPart& part : map.parts) {
