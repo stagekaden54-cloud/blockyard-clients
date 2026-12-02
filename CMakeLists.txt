@@ -1,14 +1,14 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(BlockyardWindowsClient
-    VERSION 0.2.1
-    DESCRIPTION "Native Windows client for Blockyard"
+project(BlockyardClients
+    VERSION 0.3.0
+    DESCRIPTION "Shared native client foundation for Blockyard"
     LANGUAGES C CXX
 )
 
 include(FetchContent)
 
-option(BUILD_NATIVE_RENDERER "Build the graphical raylib client (Windows only)" ${WIN32})
+option(BUILD_NATIVE_RENDERER "Build the native raylib renderer and Windows app" ${WIN32})
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
@@ -24,7 +24,7 @@ set(USE_MBED_TLS OFF CACHE BOOL "" FORCE)
 set(USE_ZLIB OFF CACHE BOOL "" FORCE)
 set(IXWEBSOCKET_INSTALL OFF CACHE BOOL "" FORCE)
 
-# raylib/GLFW is only needed for the actual Windows desktop client.
+# raylib/GLFW is only needed for the native Windows renderer in this milestone.
 if(WIN32 AND BUILD_NATIVE_RENDERER)
     FetchContent_Declare(
         raylib
@@ -51,6 +51,7 @@ else()
     FetchContent_MakeAvailable(nlohmann_json ixwebsocket)
 endif()
 
+# Platform-independent gameplay, map, protocol, and session modules.
 add_library(blockyard-game STATIC
     src/game/physics.cpp
 )
@@ -71,6 +72,17 @@ target_include_directories(blockyard-protocol PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
 target_compile_features(blockyard-protocol PUBLIC cxx_std_20)
 target_link_libraries(blockyard-protocol PUBLIC nlohmann_json::nlohmann_json)
 
+add_library(blockyard-runtime STATIC
+    src/session.cpp
+)
+target_include_directories(blockyard-runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_features(blockyard-runtime PUBLIC cxx_std_20)
+target_link_libraries(blockyard-runtime
+    PUBLIC blockyard-game blockyard-map blockyard-protocol
+)
+
+# IXWebSocket is one platform transport adapter, not a dependency of the shared
+# gameplay/session runtime. Android can supply a different Transport adapter.
 add_library(blockyard-network STATIC
     src/network/client.cpp
 )
@@ -92,14 +104,14 @@ if(WIN32 AND BUILD_NATIVE_RENDERER)
     target_compile_features(blockyard-windows PRIVATE cxx_std_20)
     target_compile_definitions(blockyard-windows PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
     target_link_libraries(blockyard-windows PRIVATE
-        blockyard-game blockyard-map blockyard-renderer blockyard-network raylib
+        blockyard-runtime blockyard-renderer blockyard-network raylib
     )
 else()
     message(STATUS "Native renderer disabled: building portable Blockyard modules and tests only.")
 endif()
 
 if(MSVC)
-    foreach(target blockyard-game blockyard-map blockyard-protocol blockyard-network)
+    foreach(target blockyard-game blockyard-map blockyard-protocol blockyard-runtime blockyard-network)
         target_compile_options(${target} PRIVATE /W4 /permissive- /Zc:__cplusplus)
     endforeach()
     if(TARGET blockyard-renderer)
@@ -109,7 +121,7 @@ if(MSVC)
         target_compile_options(blockyard-windows PRIVATE /W4 /permissive- /Zc:__cplusplus /EHsc)
     endif()
 else()
-    foreach(target blockyard-game blockyard-map blockyard-protocol blockyard-network)
+    foreach(target blockyard-game blockyard-map blockyard-protocol blockyard-runtime blockyard-network)
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endforeach()
 endif()
@@ -138,4 +150,9 @@ if(BUILD_TESTING)
     target_link_libraries(blockyard-network-client-tests PRIVATE blockyard-network)
     target_compile_features(blockyard-network-client-tests PRIVATE cxx_std_20)
     add_test(NAME blockyard-network-client COMMAND blockyard-network-client-tests)
+
+    add_executable(blockyard-session-tests tests/session_tests.cpp)
+    target_link_libraries(blockyard-session-tests PRIVATE blockyard-runtime)
+    target_compile_features(blockyard-session-tests PRIVATE cxx_std_20)
+    add_test(NAME blockyard-session COMMAND blockyard-session-tests)
 endif()

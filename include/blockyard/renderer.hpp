@@ -2,6 +2,7 @@
 
 #include "blockyard/game/physics.hpp"
 #include "blockyard/map.hpp"
+#include "blockyard/presentation.hpp"
 
 #include <raylib.h>
 
@@ -10,23 +11,6 @@
 #include <vector>
 
 namespace blockyard {
-
-struct RemotePlayer final {
-    int id{0};
-    std::string name;
-    std::string color;
-    double x{0.0};
-    double y{0.0};
-    double z{0.0};
-    double rotationY{0.0};
-    bool moving{false};
-};
-
-struct ChatMessageLine final {
-    std::string sender;
-    std::string text;
-    bool system{false};
-};
 
 class Renderer final {
 public:

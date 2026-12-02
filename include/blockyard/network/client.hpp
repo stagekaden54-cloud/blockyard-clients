@@ -1,6 +1,6 @@
 #pragma once
 
-#include "blockyard/network/protocol.hpp"
+#include "blockyard/network/transport.hpp"
 
 #include <atomic>
 #include <cstddef>
@@ -24,22 +24,6 @@ inline constexpr std::uint32_t kMaximumReconnectWaitMilliseconds = 15000;
     return code >= 4000 && code <= 4999;
 }
 
-enum class ConnectionState {
-    Disconnected,
-    Connecting,
-    Connected,
-    Reconnecting,
-    Closing
-};
-
-enum class NetworkEventType {
-    Connected,
-    Disconnected,
-    Reconnecting,
-    Message,
-    Error
-};
-
 struct ConnectOptions final {
     // Full endpoint, for example wss://host.example/ws?world=starter-yard.
     std::string endpoint;
@@ -47,18 +31,10 @@ struct ConnectOptions final {
     bool allowInsecureLocalhost{false};
 };
 
-struct NetworkEvent final {
-    NetworkEventType type{NetworkEventType::Error};
-    std::optional<ServerMessage> message;
-    std::string detail;
-    std::uint32_t retryCount{0};
-    std::uint32_t retryWaitMilliseconds{0};
-};
-
-class Client final {
+class Client final : public Transport {
 public:
     Client() = default;
-    ~Client();
+    ~Client() override;
 
     Client(const Client&) = delete;
     Client& operator=(const Client&) = delete;
@@ -68,7 +44,7 @@ public:
     [[nodiscard]] bool connect(const ConnectOptions& options, std::string* error = nullptr);
     void disconnect();
 
-    [[nodiscard]] bool sendJoin(const std::string& name);
+    [[nodiscard]] bool sendJoin(const std::string& name) override;
     [[nodiscard]] bool sendState(
         double x,
         double y,
@@ -76,11 +52,13 @@ public:
         double rotationY,
         double animation,
         bool flying
-    );
-    [[nodiscard]] bool sendChat(const std::string& text);
+    ) override;
+    [[nodiscard]] bool sendChat(const std::string& text) override;
 
-    [[nodiscard]] std::vector<NetworkEvent> pollEvents(std::size_t maximum = 64);
-    [[nodiscard]] ConnectionState state() const noexcept;
+    [[nodiscard]] std::vector<NetworkEvent> pollEvents(
+        std::size_t maximum = 64
+    ) override;
+    [[nodiscard]] ConnectionState state() const noexcept override;
     [[nodiscard]] std::uint64_t droppedEventCount() const noexcept;
 
 private:

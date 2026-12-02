@@ -1,0 +1,222 @@
+#include "blockyard/session.hpp"
+
+#include <cassert>
+#include <deque>
+#include <iostream>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace blockyard;
+
+namespace {
+
+class FakeTransport final : public network::Transport {
+public:
+    network::ConnectionState connectionState{network::ConnectionState::Disconnected};
+    std::deque<network::NetworkEvent> events;
+    std::string joinedName;
+    std::string lastChat;
+    int stateMessages{0};
+
+    [[nodiscard]] bool sendJoin(const std::string& name) override {
+        joinedName = name;
+        return true;
+    }
+
+    [[nodiscard]] bool sendState(
+        double,
+        double,
+        double,
+        double,
+        double,
+        bool
+    ) override {
+        ++stateMessages;
+        return true;
+    }
+
+    [[nodiscard]] bool sendChat(const std::string& text) override {
+        lastChat = text;
+        return true;
+    }
+
+    [[nodiscard]] std::vector<network::NetworkEvent> pollEvents(
+        std::size_t maximum = 64
+    ) override {
+        std::vector<network::NetworkEvent> result;
+        while (!events.empty() && result.size() < maximum) {
+            result.push_back(std::move(events.front()));
+            events.pop_front();
+        }
+        return result;
+    }
+
+    [[nodiscard]] network::ConnectionState state() const noexcept override {
+        return connectionState;
+    }
+
+    void push(network::NetworkEvent event) {
+        events.push_back(std::move(event));
+    }
+};
+
+[[nodiscard]] network::ServerMessage makeMessage(
+    network::ServerMessageType type,
+    nlohmann::json payload
+) {
+    return network::ServerMessage{type, std::move(payload)};
+}
+
+void testPlatformNeutralMovementAndInputBlocking() {
+    FakeTransport transport;
+    GameSession session(makeStarterMap(), transport);
+
+    for (int frame = 0; frame < 60; ++frame) {
+        session.update(1.0 / 60.0, InputState{});
+    }
+
+    const double startingX = session.player().x;
+    for (int frame = 0; frame < 10; ++frame) {
+        session.update(
+            1.0 / 60.0,
+            InputState{.directionX = 1.0, .directionZ = 0.0, .jumpPressed = false}
+        );
+    }
+    assert(session.player().x > startingX + 0.5);
+
+    const double beforeBlockedInput = session.player().x;
+    session.update(
+        1.0 / 60.0,
+        InputState{.directionX = 1.0, .gameplayEnabled = false}
+    );
+    assert(session.player().x == beforeBlockedInput);
+}
+
+void testConnectionWelcomePlayersAndCorrection() {
+    FakeTransport transport;
+    transport.connectionState = network::ConnectionState::Connected;
+    GameSession session(makeStarterMap(), transport, "MobileBuilder");
+
+    transport.push({
+        network::NetworkEventType::Connected,
+        std::nullopt,
+        "WebSocket connection opened."
+    });
+    session.update(0.0, InputState{});
+    assert(transport.joinedName == "MobileBuilder");
+
+    const nlohmann::json welcome{
+        {"id", 42},
+        {"world", {{"baseplate", true}, {"ground", "#5a8f4e"}}},
+        {"blocks", nlohmann::json::array()},
+        {"spawn", {{"x", 5.0}, {"y", 2.0}, {"z", 6.0}}},
+        {"players", nlohmann::json::array({
+            nlohmann::json{
+                {"id", 77},
+                {"name", "RemoteBuilder"},
+                {"color", "#3696d2"},
+                {"pos", {{"x", 8.0}, {"y", 2.0}, {"z", 6.0}}}
+            }
+        })}
+    };
+    transport.push({
+        network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::Welcome, welcome),
+        {}
+    });
+    session.update(0.0, InputState{});
+
+    assert(session.joinedRoom());
+    assert(session.chatAvailable());
+    assert(session.player().x == 5.0);
+    assert(session.player().y == 2.0);
+    assert(session.player().z == 6.0);
+    assert(session.remotePlayers().size() == 1);
+    assert(session.remotePlayers().front().name == "RemoteBuilder");
+
+    const nlohmann::json rejected{
+        {"accepted", false},
+        {"pos", {{"x", 1.0}, {"y", 3.0}, {"z", 4.0}}},
+        {"rotY", 0.5}
+    };
+    transport.push({
+        network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::StateAck, rejected),
+        {}
+    });
+    session.update(0.0, InputState{});
+    assert(session.player().x == 1.0);
+    assert(session.player().y == 3.0);
+    assert(session.player().z == 4.0);
+    assert(session.player().yaw == 0.5);
+    assert(session.networkStatus() == "Position corrected by server");
+}
+
+void testChatAndMapEventsStayInSharedRuntime() {
+    FakeTransport transport;
+    transport.connectionState = network::ConnectionState::Connected;
+    GameSession session(makeStarterMap(), transport);
+
+    transport.push({
+        network::NetworkEventType::Connected,
+        std::nullopt,
+        "WebSocket connection opened."
+    });
+    session.update(0.0, InputState{});
+
+    const nlohmann::json welcome{
+        {"id", 1},
+        {"world", {{"baseplate", true}}},
+        {"blocks", nlohmann::json::array()},
+        {"spawn", {{"x", 0.0}, {"y", 1.0}, {"z", 0.0}}},
+        {"players", nlohmann::json::array()}
+    };
+    transport.push({
+        network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::Welcome, welcome),
+        {}
+    });
+    session.update(0.0, InputState{});
+
+    assert(session.sendChat("  hello room  "));
+    assert(transport.lastChat == "hello room");
+
+    transport.push({
+        network::NetworkEventType::Message,
+        makeMessage(
+            network::ServerMessageType::Chat,
+            nlohmann::json{{"from", "Builder"}, {"text", "Hello back!"}}
+        ),
+        {}
+    });
+    transport.push({
+        network::NetworkEventType::Message,
+        makeMessage(
+            network::ServerMessageType::BlockSet,
+            nlohmann::json{
+                {"type", "blockSet"},
+                {"x", 2},
+                {"y", 0},
+                {"z", 2},
+                {"color", "#ff0000"}
+            }
+        ),
+        {}
+    });
+    session.update(0.0, InputState{});
+
+    assert(!session.chatMessages().empty());
+    assert(session.chatMessages().back().text == "Hello back!");
+    assert(session.map().parts.size() == 1);
+}
+
+} // namespace
+
+int main() {
+    testPlatformNeutralMovementAndInputBlocking();
+    testConnectionWelcomePlayersAndCorrection();
+    testChatAndMapEventsStayInSharedRuntime();
+    std::cout << "All Blockyard shared runtime tests passed.\n";
+    return 0;
+}
