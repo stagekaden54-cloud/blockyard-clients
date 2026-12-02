@@ -11,16 +11,16 @@ namespace {
 
 constexpr double kPi = std::numbers::pi_v<double>;
 constexpr double kDegreesToRadians = kPi / 180.0;
-constexpr double kPlayerRadius = 1.0;
-constexpr double kPlayerHeight = 5.0;
-constexpr double kWalkSpeed = 16.0;
-constexpr double kJumpSpeed = 50.0;
+constexpr double kPlayerRadius = 0.3;
+constexpr double kPlayerHeight = 1.9;
+constexpr double kWalkSpeed = 6.0;
+constexpr double kJumpSpeed = 8.6;
 constexpr double kJumpPadSpeed = 95.0;
-constexpr double kGravity = 196.0;
-constexpr double kMaxFallSpeed = 220.0;
+constexpr double kGravity = 26.0;
+constexpr double kMaxFallSpeed = 50.0;
 constexpr double kKillY = -80.0;
 constexpr double kSubstep = 1.0 / 120.0;
-constexpr double kWorldLimit = 1024.0;
+constexpr double kWorldLimit = 64.0;
 
 [[nodiscard]] double clamp(double value, double low, double high) {
     return std::min(high, std::max(low, value));
