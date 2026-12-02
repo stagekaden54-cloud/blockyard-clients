@@ -24,6 +24,7 @@ historical project file is not the modern build system.
   snapshot handling.
 - Server world snapshot loading, baseplate/spawn synchronization, and live
   block placement/removal/batch edit updates with collision-world rebuilds.
+- Native player physics and avatar scale aligned with the browser world units.
 - Remote player placeholders and connection status display.
 
 ### Still to implement
