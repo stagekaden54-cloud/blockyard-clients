@@ -5,6 +5,7 @@
 
 #include <raylib.h>
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -38,10 +39,16 @@ public:
     );
 
 private:
+    struct RemotePlayerVisual final {
+        RemotePlayer player;
+        bool initialized{false};
+    };
+
     Model cube_{};
     Model cylinder_{};
     Camera3D camera_{};
     float cameraDistance_{18.0F};
+    std::map<int, RemotePlayerVisual> remotePlayerVisuals_;
 };
 
 } // namespace blockyard
