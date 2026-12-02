@@ -19,6 +19,48 @@ int main() {
     assert(fallback.parts.size() == 4);
     assert(fallback.parts.back().kind == "coin");
 
-    std::cout << "Blockyard map loader tests passed.\n";
+    blockyard::BlockyardMap serverMap;
+    const nlohmann::json welcome = {
+        {"type", "welcome"},
+        {"world", {{"baseplate", false}, {"ground", "#123456"}}},
+        {"blocks", nlohmann::json::array({
+            {{"x", 2}, {"y", 0}, {"z", -1}, {"color", "#e74c3c"}},
+            {{"x", 3}, {"y", 1}, {"z", -1}, {"color", "spawn"}},
+            {{"x", 4}, {"y", 1}, {"z", -1}, {"color", "kill"}},
+            {{"x", 5}, {"y", 1}, {"z", -1}, {"color", "checkpoint"}}
+        })}
+    };
+    blockyard::loadServerWorld(serverMap, welcome);
+    assert(serverMap.version == 2);
+    assert(!serverMap.baseplate);
+    assert(serverMap.baseColor == "#123456");
+    assert(serverMap.parts.size() == 4);
+    assert(serverMap.parts[0].kind == "block");
+    assert(std::abs(serverMap.parts[0].x - 2.5F) < 0.001F);
+    assert(serverMap.parts[1].kind == "spawn");
+    assert(serverMap.parts[2].kind == "lava");
+    assert(serverMap.parts[3].kind == "checkpoint");
+
+    const nlohmann::json setBlock = {
+        {"type", "blockSet"}, {"x", 6}, {"y", 2}, {"z", 0}, {"color", "#3498db"}
+    };
+    assert(blockyard::applyServerBlockEvent(serverMap, setBlock));
+    assert(serverMap.parts.size() == 5);
+    const nlohmann::json batch = {
+        {"type", "blocks"},
+        {"changes", nlohmann::json::array({
+            {{"x", 6}, {"y", 2}, {"z", 0}, {"b", "#2ecc71"}},
+            {{"x", 3}, {"y", 1}, {"z", -1}, {"b", nullptr}}
+        })}
+    };
+    assert(blockyard::applyServerBlockEvent(serverMap, batch));
+    assert(serverMap.parts.size() == 4);
+    const nlohmann::json removeBlock = {
+        {"type", "blockRemoved"}, {"x", 2}, {"y", 0}, {"z", -1}
+    };
+    assert(blockyard::applyServerBlockEvent(serverMap, removeBlock));
+    assert(serverMap.parts.size() == 3);
+
+    std::cout << "Blockyard map loader and server synchronization tests passed.\n";
     return 0;
 }
