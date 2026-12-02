@@ -11,16 +11,16 @@ namespace {
 
 constexpr double kPi = std::numbers::pi_v<double>;
 constexpr double kDegreesToRadians = kPi / 180.0;
-constexpr double kPlayerRadius = 1.0;
-constexpr double kPlayerHeight = 5.0;
-constexpr double kWalkSpeed = 16.0;
-constexpr double kJumpSpeed = 50.0;
+constexpr double kPlayerRadius = 0.3;
+constexpr double kPlayerHeight = 1.9;
+constexpr double kWalkSpeed = 6.0;
+constexpr double kJumpSpeed = 8.6;
 constexpr double kJumpPadSpeed = 95.0;
-constexpr double kGravity = 196.0;
-constexpr double kMaxFallSpeed = 220.0;
+constexpr double kGravity = 26.0;
+constexpr double kMaxFallSpeed = 50.0;
 constexpr double kKillY = -80.0;
 constexpr double kSubstep = 1.0 / 120.0;
-constexpr double kWorldLimit = 1024.0;
+constexpr double kWorldLimit = 64.0;
 
 [[nodiscard]] double clamp(double value, double low, double high) {
     return std::min(high, std::max(low, value));
@@ -234,10 +234,10 @@ void substep(Player& player, const World& world, const Input& input, double dt, 
 
 } // namespace
 
-World buildWorld(const std::vector<MapPart>& mapParts) {
+World buildWorld(const std::vector<MapPart>& mapParts, bool baseplate) {
     World world;
     bool haveSpawn = false;
-    world.parts.reserve(mapParts.size() + 1);
+    world.parts.reserve(mapParts.size() + (baseplate ? 1U : 0U));
 
     for (std::size_t i = 0; i < mapParts.size(); ++i) {
         const auto& source = mapParts[i];
@@ -283,16 +283,18 @@ World buildWorld(const std::vector<MapPart>& mapParts) {
         }
     }
 
-    WorldPart ground;
-    ground.index = static_cast<int>(world.parts.size());
-    ground.kind = PartKind::Ground;
-    ground.y = -0.5;
-    ground.halfWidth = kWorldLimit;
-    ground.halfHeight = 0.5;
-    ground.halfDepth = kWorldLimit;
-    ground.reach = std::numeric_limits<double>::infinity();
-    world.parts.push_back(ground);
-    world.solids.push_back(ground.index);
+    if (baseplate) {
+        WorldPart ground;
+        ground.index = static_cast<int>(world.parts.size());
+        ground.kind = PartKind::Ground;
+        ground.y = -0.5;
+        ground.halfWidth = kWorldLimit;
+        ground.halfHeight = 0.5;
+        ground.halfDepth = kWorldLimit;
+        ground.reach = std::numeric_limits<double>::infinity();
+        world.parts.push_back(ground);
+        world.solids.push_back(ground.index);
+    }
     return world;
 }
 

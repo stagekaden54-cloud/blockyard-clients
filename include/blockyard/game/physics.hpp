@@ -70,7 +70,7 @@ struct StepEvents {
     std::optional<double> finish;
 };
 
-[[nodiscard]] World buildWorld(const std::vector<MapPart>& mapParts);
+[[nodiscard]] World buildWorld(const std::vector<MapPart>& mapParts, bool baseplate = true);
 [[nodiscard]] Player createPlayer(const World& world);
 [[nodiscard]] bool touching(const Player& player, const WorldPart& part, double grow = 0.0);
 [[nodiscard]] StepEvents stepPlayer(Player& player, const World& world, const Input& input, double deltaSeconds);

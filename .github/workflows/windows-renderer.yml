@@ -7,6 +7,7 @@ on:
       - native-local-gameplay
       - native-networking-foundation
       - native-connection-integration
+      - server-map-synchronization
   pull_request:
     branches:
       - main

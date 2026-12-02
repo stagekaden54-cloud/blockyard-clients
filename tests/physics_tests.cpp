@@ -35,8 +35,8 @@ void testHorizontalMovement() {
     for (int i = 0; i < 30; ++i) {
         (void)stepPlayer(player, world, Input{.directionX = 1.0}, 1.0 / 30.0);
     }
-    assert(player.x > startX + 15.0);
-    assert(player.x < startX + 17.0);
+    assert(player.x > startX + 5.0);
+    assert(player.x < startX + 7.0);
 }
 
 void testCoinCollection() {
@@ -81,7 +81,7 @@ void testJump() {
     assert(player.onGround);
     (void)stepPlayer(player, world, Input{.jump = true}, 1.0 / 30.0);
     assert(player.verticalVelocity > 0.0);
-    assert(player.y > 0.5);
+    assert(player.y > 0.2);
 }
 
 void testCheckpoint() {
@@ -119,6 +119,12 @@ void testTeleport() {
     assert(std::abs(player.x - 20.0) < 1e-9);
 }
 
+void testWorldWithoutBaseplate() {
+    const World world = buildWorld({}, false);
+    assert(world.parts.empty());
+    assert(world.solids.empty());
+}
+
 void testFinish() {
     const std::vector<MapPart> map{
         MapPart{.kind = PartKind::Spawn, .x = 10.0, .y = 0.5, .z = 10.0,
@@ -147,6 +153,7 @@ int main() {
     testJump();
     testCheckpoint();
     testTeleport();
+    testWorldWithoutBaseplate();
     testFinish();
     std::cout << "All Blockyard physics tests passed.\n";
     return 0;

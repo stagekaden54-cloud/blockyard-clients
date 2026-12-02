@@ -2,8 +2,10 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -39,6 +41,65 @@ using Json = nlohmann::json;
         if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
             return false;
         }
+    }
+    return true;
+}
+
+[[nodiscard]] bool validGridCoordinates(const Json& source, int& x, int& y, int& z) {
+    if (!source.is_object() || !source.contains("x") || !source.contains("y") ||
+        !source.contains("z") || !source.at("x").is_number_integer() ||
+        !source.at("y").is_number_integer() || !source.at("z").is_number_integer()) return false;
+    const double rawX = source.at("x").get<double>();
+    const double rawY = source.at("y").get<double>();
+    const double rawZ = source.at("z").get<double>();
+    if (!std::isfinite(rawX) || !std::isfinite(rawY) || !std::isfinite(rawZ) ||
+        std::floor(rawX) != rawX || std::floor(rawY) != rawY || std::floor(rawZ) != rawZ ||
+        rawX < -64 || rawX > 64 || rawZ < -64 || rawZ > 64 || rawY < 0 || rawY >= 64) return false;
+    x = static_cast<int>(rawX);
+    y = static_cast<int>(rawY);
+    z = static_cast<int>(rawZ);
+    return true;
+}
+
+[[nodiscard]] bool validServerBlock(const Json& source, int& x, int& y, int& z, std::string& color) {
+    if (!validGridCoordinates(source, x, y, z) ||
+        !source.contains("color") || !source.at("color").is_string()) return false;
+    color = source.at("color").get<std::string>();
+    return isHexColor(color) || color == "spawn" || color == "kill" || color == "checkpoint";
+}
+[[nodiscard]] MapPart makeServerPart(int x, int y, int z, const std::string& color) {
+    MapPart part;
+    part.kind = color == "spawn" ? "spawn" : color == "kill" ? "lava" :
+                color == "checkpoint" ? "checkpoint" : "block";
+    part.color = color == "spawn" ? "#cfe3ff" : color == "kill" ? "#ff3030" :
+                 color == "checkpoint" ? "#3dff8a" : color;
+    part.shape = "box";
+    part.x = static_cast<float>(x) + 0.5F;
+    part.y = static_cast<float>(y) + 0.5F;
+    part.z = static_cast<float>(z) + 0.5F;
+    part.width = part.height = part.depth = 1.0F;
+    part.serverBlock = true;
+    part.gridX = x; part.gridY = y; part.gridZ = z;
+    return part;
+}
+
+[[nodiscard]] bool applyOneServerBlock(BlockyardMap& map, int x, int y, int z,
+                                       const std::optional<std::string>& color) {
+    if (x < -64 || x > 64 || z < -64 || z > 64 || y < 0 || y >= 64) return false;
+    const auto found = std::find_if(map.parts.begin(), map.parts.end(), [&](const MapPart& part) {
+        return part.serverBlock && part.gridX == x && part.gridY == y && part.gridZ == z;
+    });
+    if (!color.has_value()) {
+        if (found != map.parts.end()) map.parts.erase(found);
+        return true;
+    }
+    if (!(isHexColor(*color) || *color == "spawn" || *color == "kill" || *color == "checkpoint")) return false;
+    MapPart part = makeServerPart(x, y, z, *color);
+    if (found == map.parts.end()) {
+        if (map.parts.size() >= 20000) return false;
+        map.parts.push_back(std::move(part));
+    } else {
+        *found = std::move(part);
     }
     return true;
 }
@@ -116,6 +177,70 @@ BlockyardMap makeStarterMap() {
         {"coin", "#f2c21a", "box", 0.0F, 7.0F, 18.0F, 2.0F, 2.0F, 2.0F, 0.0F},
     };
     return map;
+}
+
+
+void loadServerWorld(BlockyardMap& map, const nlohmann::json& welcome) {
+    if (!welcome.is_object() || !welcome.contains("world") || !welcome.at("world").is_object() ||
+        !welcome.contains("blocks") || !welcome.at("blocks").is_array()) {
+        throw std::runtime_error("Server welcome message is missing world metadata or blocks.");
+    }
+    const Json& metadata = welcome.at("world");
+    const Json& blocks = welcome.at("blocks");
+    if (blocks.size() > 20000) throw std::runtime_error("Server world exceeds the 20,000-block limit.");
+
+    BlockyardMap next;
+    next.version = 2;
+    next.baseplate = metadata.value("baseplate", true);
+    next.baseColor = "#5a8f4e";
+    if (metadata.contains("ground") && metadata.at("ground").is_string()) {
+        const std::string ground = metadata.at("ground").get<std::string>();
+        if (isHexColor(ground)) next.baseColor = ground;
+    }
+    next.parts.reserve(blocks.size());
+    for (const Json& block : blocks) {
+        int x = 0, y = 0, z = 0;
+        std::string color;
+        if (!validServerBlock(block, x, y, z, color) ||
+            !applyOneServerBlock(next, x, y, z, color)) {
+            throw std::runtime_error("Server world contains an invalid block record.");
+        }
+    }
+    map = std::move(next);
+}
+
+bool applyServerBlockEvent(BlockyardMap& map, const nlohmann::json& message) {
+    if (!message.is_object() || !message.contains("type") || !message.at("type").is_string()) return false;
+    const std::string type = message.at("type").get<std::string>();
+    if (type == "blockSet") {
+        int x = 0, y = 0, z = 0;
+        std::string color;
+        if (!validServerBlock(message, x, y, z, color)) return false;
+        return applyOneServerBlock(map, x, y, z, color);
+    }
+    if (type == "blockRemoved") {
+        int x = 0, y = 0, z = 0;
+        if (!validGridCoordinates(message, x, y, z)) return false;
+        return applyOneServerBlock(map, x, y, z, std::nullopt);
+    }
+    if (type == "blocks") {
+        if (!message.contains("changes") || !message.at("changes").is_array() ||
+            message.at("changes").size() > 4096) return false;
+        BlockyardMap next = map;
+        for (const Json& change : message.at("changes")) {
+            int x = 0, y = 0, z = 0;
+            if (!validGridCoordinates(change, x, y, z)) return false;
+            if (!change.contains("b")) return false;
+            if (change.at("b").is_null()) {
+                if (!applyOneServerBlock(next, x, y, z, std::nullopt)) return false;
+            } else if (change.at("b").is_string()) {
+                if (!applyOneServerBlock(next, x, y, z, change.at("b").get<std::string>())) return false;
+            } else return false;
+        }
+        map = std::move(next);
+        return true;
+    }
+    return false;
 }
 
 } // namespace blockyard

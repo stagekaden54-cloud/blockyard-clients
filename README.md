@@ -22,11 +22,13 @@ historical project file is not the modern build system.
 - Protocol messages aligned with the existing Blockyard server contract.
 - Public-room join, periodic local player-state updates, and remote-player
   snapshot handling.
+- Server world snapshot loading, baseplate/spawn synchronization, and live
+  block placement/removal/batch edit updates with collision-world rebuilds.
+- Native player physics and avatar scale aligned with the browser world units.
 - Remote player placeholders and connection status display.
 
 ### Still to implement
 
-- Download and apply server map blocks and live block-edit events.
 - Interpolate remote-player movement and reconcile local state.
 - Private Studio draft joining and creator-key handling.
 - Native chat UI and polished disconnect/rejoin UX.

@@ -6,6 +6,7 @@
 #include <raylib.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <exception>
 #include <iostream>
@@ -114,8 +115,9 @@ int main(int argc, char** argv) {
     physicsParts.reserve(map.parts.size());
     for (const auto& part : map.parts) physicsParts.push_back(toPhysicsPart(part));
 
-    const blockyard::game::World world = blockyard::game::buildWorld(physicsParts);
+    blockyard::game::World world = blockyard::game::buildWorld(physicsParts, map.baseplate);
     blockyard::game::Player player = blockyard::game::createPlayer(world);
+    std::array<double, 3> roomSpawn = world.spawn;
 
     blockyard::network::Client network;
     std::string networkStatus = "Offline";
@@ -177,6 +179,18 @@ int main(int argc, char** argv) {
                     const auto& payload = message.payload;
                     switch (message.type) {
                     case blockyard::network::ServerMessageType::Welcome: {
+                        try {
+                            blockyard::loadServerWorld(map, payload);
+                            physicsParts.clear();
+                            physicsParts.reserve(map.parts.size());
+                            for (const auto& part : map.parts) physicsParts.push_back(toPhysicsPart(part));
+                            world = blockyard::game::buildWorld(physicsParts, map.baseplate);
+                        } catch (const std::exception& error) {
+                            networkStatus = "Map sync failed";
+                            std::cerr << "Could not load server world: " << error.what() << '\n';
+                            joinedRoom = false;
+                            break;
+                        }
                         ownPlayerId = payload.value("id", -1);
                         networkStatus = "Connected";
                         if (payload.contains("spawn") && payload.at("spawn").is_object()) {
@@ -187,6 +201,8 @@ int main(int argc, char** argv) {
                                 player.y = spawn.at("y").get<double>();
                                 player.z = spawn.at("z").get<double>();
                                 player.respawn = {player.x, player.y, player.z};
+                                roomSpawn = player.respawn;
+                                world.spawn = roomSpawn;
                                 player.verticalVelocity = 0.0;
                             }
                         }
@@ -240,7 +256,47 @@ int main(int argc, char** argv) {
                     case blockyard::network::ServerMessageType::BlockSet:
                     case blockyard::network::ServerMessageType::BlockRemoved:
                     case blockyard::network::ServerMessageType::Blocks:
+                        if (blockyard::applyServerBlockEvent(map, payload)) {
+                            physicsParts.clear();
+                            physicsParts.reserve(map.parts.size());
+                            for (const auto& part : map.parts) physicsParts.push_back(toPhysicsPart(part));
+                            world = blockyard::game::buildWorld(physicsParts, map.baseplate);
+                            world.spawn = roomSpawn;
+                        } else {
+                            networkStatus = "Invalid map update";
+                            std::cerr << "Ignored an invalid server block update.\n";
+                        }
+                        break;
                     case blockyard::network::ServerMessageType::WorldMeta:
+                        if (payload.contains("world") && payload.at("world").is_object()) {
+                            const auto& metadata = payload.at("world");
+                            if (metadata.contains("baseplate") && metadata.at("baseplate").is_boolean()) {
+                                map.baseplate = metadata.at("baseplate").get<bool>();
+                            }
+                            if (metadata.contains("ground")) {
+                                if (metadata.at("ground").is_string()) {
+                                    const auto ground = metadata.at("ground").get<std::string>();
+                                    if (ground.size() == 7 && ground.front() == '#') map.baseColor = ground;
+                                } else if (metadata.at("ground").is_null()) {
+                                    map.baseColor = "#5a8f4e";
+                                }
+                            }
+                            if (metadata.contains("spawn") && metadata.at("spawn").is_object()) {
+                                const auto& spawn = metadata.at("spawn");
+                                if (spawn.contains("x") && spawn.contains("y") && spawn.contains("z") &&
+                                    spawn.at("x").is_number() && spawn.at("y").is_number() && spawn.at("z").is_number()) {
+                                    player.respawn = {spawn.at("x").get<double>(), spawn.at("y").get<double>(),
+                                                      spawn.at("z").get<double>()};
+                                    roomSpawn = player.respawn;
+                                }
+                            }
+                            physicsParts.clear();
+                            physicsParts.reserve(map.parts.size());
+                            for (const auto& part : map.parts) physicsParts.push_back(toPhysicsPart(part));
+                            world = blockyard::game::buildWorld(physicsParts, map.baseplate);
+                            world.spawn = roomSpawn;
+                        }
+                        break;
                     case blockyard::network::ServerMessageType::Unknown:
                         break;
                     }

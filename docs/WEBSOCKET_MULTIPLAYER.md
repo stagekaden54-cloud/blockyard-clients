@@ -44,6 +44,17 @@ validated against the native physics simulation.
 - The game thread polls a bounded, thread-safe event queue; socket callbacks do
   not mutate renderer or gameplay state.
 - The native client sends local player state at 15 Hz.
+- The welcome snapshot replaces the local starter map with the server's block
+  list, world baseplate settings, and assigned spawn point.
+- `blockSet`, `blockRemoved`, and batched `blocks` events update
+  the native render map and rebuild the collision world on the game thread.
+- Server block coordinates are converted from integer cell coordinates to
+  centered 1×1×1 native parts; `spawn`, `kill`, and `checkpoint`
+  special cells map to the corresponding native gameplay types.
+- Native player dimensions, movement speed, gravity, jump impulse, and world
+  bounds are aligned with the browser client's world-unit constants so player
+  state messages use the same coordinate scale.
+- Welcome payloads are bounded at 2 MiB to accommodate large world snapshots.
 - Welcome, player-join, player-leave, and periodic player snapshots update the
   native remote-player list.
 - Remote player placeholders and a connection/remote-player status line are
@@ -53,16 +64,14 @@ validated against the native physics simulation.
 
 ## Current limitations
 
-1. The native client still loads its local JSON map. It does not yet download
-   the server's `welcome.blocks` or apply live block-edit notifications.
-2. The native client does not send the browser's optional Studio
-   `creatorKey`; private Studio drafts are therefore not joinable.
-3. There is no native login or credential storage. Public Blockyard rooms
+1. The native client does not yet send the optional Studio `creatorKey`;
+   private Studio drafts are therefore not joinable.
+2. There is no native login or credential storage. Public Blockyard rooms
    currently use a display-name join and do not require the website's session
    cookie.
-4. Remote-player positions are currently rendered directly from snapshots;
+3. Remote-player positions are currently rendered directly from snapshots;
    interpolation and reconciliation are not implemented.
-5. Native chat display/input, graceful room-level UX for all close codes, and
+4. Native chat display/input, graceful room-level UX for all close codes, and
    end-to-end testing against the deployed backend remain to be completed.
 
 ## Running the native client
