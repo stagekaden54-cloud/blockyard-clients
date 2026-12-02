@@ -6,6 +6,7 @@ on:
       - windows-cpp-modernization
       - native-networking-foundation
       - native-connection-integration
+      - server-map-synchronization
   pull_request:
     branches:
       - main
