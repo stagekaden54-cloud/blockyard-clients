@@ -16,6 +16,7 @@ namespace {
     if (type == "blocks") return ServerMessageType::Blocks;
     if (type == "worldMeta") return ServerMessageType::WorldMeta;
     if (type == "chat") return ServerMessageType::Chat;
+    if (type == "stateAck") return ServerMessageType::StateAck;
     if (type == "error") return ServerMessageType::Error;
     return ServerMessageType::Unknown;
 }

@@ -53,6 +53,13 @@ int main() {
     expect(systemChat.type == ServerMessageType::Chat, "system chat notices use the chat message type");
     expect(systemChat.payload.at("system") == true, "system chat flag is preserved");
 
+    const auto stateAck = parseServerMessage(
+        R"({"type":"stateAck","accepted":false,"reason":"speed_limit","pos":{"x":1,"y":2,"z":3}})"
+    );
+    expect(stateAck.type == ServerMessageType::StateAck, "server movement acknowledgements are recognized");
+    expect(stateAck.payload.at("accepted") == false, "movement acknowledgement acceptance is preserved");
+    expect(stateAck.payload.at("pos").at("x") == 1, "authoritative correction position is preserved");
+
     const auto unknown = parseServerMessage(R"({"type":"future-type","value":1})");
     expect(unknown.type == ServerMessageType::Unknown, "unknown message types remain forward-compatible");
 

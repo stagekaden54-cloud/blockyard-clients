@@ -18,10 +18,17 @@ objects with a `type` discriminator, not a `t` field.
 - Player state: `{"type":"state","pos":{"x":0,"y":2,"z":0},"rotY":0,"anim":0,"fly":0}`
 - Chat: `{"type":"chat","text":"Hello"}`
 
-The browser client sends player state at 15 Hz. The server publishes player
-snapshots at 20 Hz when at least two players are in the room. The server accepts
-client-reported positions; movement is not currently server-authoritative or
-validated against the native physics simulation.
+The browser and native clients send player state at 15 Hz. The server publishes
+accepted player snapshots at 20 Hz when at least two players are in the room.
+The server validates each movement sample against the last accepted position,
+elapsed time, the selected movement mode, and short-lived server-issued dash or
+knockback allowances. Samples outside those limits are rejected. A `stateAck`
+message returns the server-accepted position and derived velocity; a rejected
+sample includes the latest authoritative position for client correction.
+
+This is a server-validated movement foundation, not yet full input-driven
+server simulation: the server still receives client-reported positions rather
+than simulating movement from input commands.
 
 ### Server-to-client messages
 
@@ -32,6 +39,8 @@ validated against the native physics simulation.
 - `blockSet`, `blockRemoved`, and `blocks`: world edit notifications.
 - `worldMeta`: world metadata updates.
 - `chat`: chat or system message.
+- `stateAck`: accepted/rejected movement result, authoritative position,
+  normalized rotation, animation value, and server-derived velocity when accepted.
 - `error`: join, permission, or server error.
 
 ## Native integration implemented
@@ -53,7 +62,10 @@ validated against the native physics simulation.
 - The native client joins public rooms with a display name.
 - The game thread polls a bounded, thread-safe event queue; socket callbacks do
   not mutate renderer or gameplay state.
-- The native client sends local player state at 15 Hz.
+- The native client sends local player state at 15 Hz and applies the server's
+  authoritative correction when a movement sample is rejected.
+- Protocol parsing recognizes `stateAck`; protocol tests cover accepted-state
+  fields and rejected-position correction payloads.
 - The welcome snapshot replaces the local starter map with the server's block
   list, world baseplate settings, and assigned spawn point.
 - `blockSet`, `blockRemoved`, and batched `blocks` events update
@@ -84,8 +96,8 @@ validated against the native physics simulation.
 2. There is no native login or credential storage. Public Blockyard rooms
    currently use a display-name join and do not require the website's session
    cookie.
-3. Movement is still client-reported; the server does not yet validate native
-   movement against authoritative physics.
+3. Movement is bounded and server-validated, but the server does not yet run
+   full input-driven character physics or collision simulation.
 4. The client does not yet provide a manual reconnect button or a configurable
    retry policy. End-to-end reconnect testing against a live backend remains
    necessary, including service restarts and temporary network loss.
@@ -113,6 +125,6 @@ hosted separately.
 Never embed permanent API secrets in the executable. Do not put passwords,
 session cookies, or creator keys in source code or command-line arguments.
 Production connections must use `wss://` with certificate and hostname
-validation enabled. The server currently trusts client-reported movement
-positions, so this transport integration must not be described as an
-anti-cheat or authoritative movement implementation.
+validation enabled. Server-side movement limits reduce teleporting and
+implausible speed changes, but they are not a substitute for full authoritative
+physics simulation.
