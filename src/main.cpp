@@ -372,6 +372,27 @@ int main(int argc, char** argv) {
                             addChatLine(chatHistory, std::move(line));
                         }
                         break;
+                    case blockyard::network::ServerMessageType::StateAck:
+                        if (payload.contains("accepted") && payload.at("accepted").is_boolean() &&
+                            !payload.at("accepted").get<bool>() &&
+                            payload.contains("pos") && payload.at("pos").is_object()) {
+                            const auto& authoritative = payload.at("pos");
+                            if (authoritative.contains("x") && authoritative.contains("y") &&
+                                authoritative.contains("z") && authoritative.at("x").is_number() &&
+                                authoritative.at("y").is_number() && authoritative.at("z").is_number()) {
+                                player.x = authoritative.at("x").get<double>();
+                                player.y = authoritative.at("y").get<double>();
+                                player.z = authoritative.at("z").get<double>();
+                                if (payload.contains("rotY") && payload.at("rotY").is_number()) {
+                                    player.yaw = payload.at("rotY").get<double>();
+                                }
+                                player.verticalVelocity = 0.0;
+                                player.onGround = false;
+                                jumpPending = false;
+                                networkStatus = "Position corrected by server";
+                            }
+                        }
+                        break;
                     case blockyard::network::ServerMessageType::Error:
                         networkStatus = payload.value("message", std::string("Server rejected connection"));
                         std::cerr << "Server message: " << networkStatus << '\n';

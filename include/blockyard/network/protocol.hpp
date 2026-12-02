@@ -18,6 +18,7 @@ enum class ServerMessageType {
     Blocks,
     WorldMeta,
     Chat,
+    StateAck,
     Error,
     Unknown
 };
