@@ -37,6 +37,16 @@ validated against the native physics simulation.
 ## Native integration implemented
 
 - IXWebSocket 11.4.6 provides asynchronous WebSocket transport.
+- Unexpected disconnects and failed connection attempts retry automatically
+  with exponential backoff from 1 second up to a 15-second cap. These values
+  are configured in milliseconds, matching the IXWebSocket API.
+- A successful reconnect automatically repeats the room join using the same
+  endpoint and display name. The new welcome snapshot replaces the prior map
+  and rebuilds collision data; the remote-player roster is cleared and rebuilt
+  from the fresh welcome payload.
+- Blockyard application close codes in the 4000-4999 range are treated as
+  terminal room errors instead of being retried forever (including room full,
+  world not found, and unpublished-world responses).
 - Deployed endpoints require `wss://`; plain `ws://` is accepted only for
   explicitly enabled localhost development.
 - TLS uses system certificate roots and hostname verification.
@@ -76,8 +86,9 @@ validated against the native physics simulation.
    cookie.
 3. Movement is still client-reported; the server does not yet validate native
    movement against authoritative physics.
-4. Graceful room-level UX for every close code and end-to-end multiplayer
-   testing against the deployed backend remain to be completed.
+4. The client does not yet provide a manual reconnect button or a configurable
+   retry policy. End-to-end reconnect testing against a live backend remains
+   necessary, including service restarts and temporary network loss.
 
 ## Running the native client
 

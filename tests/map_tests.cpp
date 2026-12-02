@@ -61,6 +61,21 @@ int main() {
     assert(blockyard::applyServerBlockEvent(serverMap, removeBlock));
     assert(serverMap.parts.size() == 3);
 
+    // A reconnect welcome must replace the previous snapshot, not append to it.
+    const nlohmann::json reconnectWelcome = {
+        {"type", "welcome"},
+        {"world", {{"baseplate", true}, {"ground", "#abcdef"}}},
+        {"blocks", nlohmann::json::array({
+            {{"x", -4}, {"y", 2}, {"z", 7}, {"color", "#abcdef"}}
+        })}
+    };
+    blockyard::loadServerWorld(serverMap, reconnectWelcome);
+    assert(serverMap.parts.size() == 1);
+    assert(serverMap.parts.front().gridX == -4);
+    assert(serverMap.parts.front().gridZ == 7);
+    assert(serverMap.baseplate);
+    assert(serverMap.baseColor == "#abcdef");
+
     std::cout << "Blockyard map loader and server synchronization tests passed.\n";
     return 0;
 }
