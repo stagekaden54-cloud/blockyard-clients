@@ -1,6 +1,5 @@
 #include "blockyard/network/protocol.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -9,21 +8,22 @@ namespace {
 
 [[nodiscard]] ServerMessageType messageTypeFromString(const std::string& type) {
     if (type == "welcome") return ServerMessageType::Welcome;
-    if (type == "roster") return ServerMessageType::Roster;
-    if (type == "state") return ServerMessageType::State;
-    if (type == "event") return ServerMessageType::Event;
-    if (type == "parts") return ServerMessageType::Parts;
+    if (type == "players") return ServerMessageType::Players;
+    if (type == "playerJoined") return ServerMessageType::PlayerJoined;
+    if (type == "playerLeft") return ServerMessageType::PlayerLeft;
+    if (type == "blockSet") return ServerMessageType::BlockSet;
+    if (type == "blockRemoved") return ServerMessageType::BlockRemoved;
+    if (type == "blocks") return ServerMessageType::Blocks;
+    if (type == "worldMeta") return ServerMessageType::WorldMeta;
     if (type == "chat") return ServerMessageType::Chat;
-    if (type == "notice") return ServerMessageType::Notice;
     if (type == "error") return ServerMessageType::Error;
     return ServerMessageType::Unknown;
 }
 
-[[nodiscard]] double clampDirection(double value) {
+void requireFinite(double value, const char* field) {
     if (!std::isfinite(value)) {
-        throw ProtocolError("Movement direction must be a finite number.");
+        throw ProtocolError(std::string(field) + " must be a finite number.");
     }
-    return std::clamp(value, -1.0, 1.0);
 }
 
 } // namespace
@@ -43,39 +43,58 @@ ServerMessage parseServerMessage(std::string_view text) {
         throw ProtocolError("Server sent invalid JSON.");
     }
 
-    if (!payload.is_object() || !payload.contains("t") || !payload.at("t").is_string()) {
-        throw ProtocolError("Server message must be an object with a text 't' field.");
+    if (!payload.is_object() || !payload.contains("type") || !payload.at("type").is_string()) {
+        throw ProtocolError("Server message must be an object with a text 'type' field.");
     }
 
-    return {messageTypeFromString(payload.at("t").get<std::string>()), std::move(payload)};
+    return {messageTypeFromString(payload.at("type").get<std::string>()), std::move(payload)};
 }
 
-std::string makeInputMessage(
-    std::uint64_t sequence,
-    double directionX,
-    double directionZ,
-    bool jump
+std::string makeJoinMessage(std::string_view name) {
+    if (name.empty() || name.size() > 16) {
+        throw ProtocolError("Player name must contain between 1 and 16 bytes.");
+    }
+    for (const unsigned char character : name) {
+        const bool allowed = (character >= 'a' && character <= 'z') ||
+                             (character >= 'A' && character <= 'Z') ||
+                             (character >= '0' && character <= '9') ||
+                             character == ' ' || character == '_' || character == '-';
+        if (!allowed) throw ProtocolError("Player name contains unsupported characters.");
+    }
+    const nlohmann::json payload{{"type", "join"}, {"name", name}};
+    return payload.dump();
+}
+
+std::string makeStateMessage(
+    double x,
+    double y,
+    double z,
+    double rotationY,
+    double animation,
+    bool flying
 ) {
+    requireFinite(x, "x");
+    requireFinite(y, "y");
+    requireFinite(z, "z");
+    requireFinite(rotationY, "rotationY");
+    requireFinite(animation, "animation");
+
     const nlohmann::json payload{
-        {"t", "input"},
-        {"seq", sequence},
-        {"dx", clampDirection(directionX)},
-        {"dz", clampDirection(directionZ)},
-        {"jump", jump}
+        {"type", "state"},
+        {"pos", {{"x", x}, {"y", y}, {"z", z}}},
+        {"rotY", rotationY},
+        {"anim", animation},
+        {"fly", flying ? 1 : 0}
     };
     return payload.dump();
 }
 
 std::string makeChatMessage(std::string_view text) {
     if (text.empty() || text.size() > kMaximumChatMessageBytes) {
-        throw ProtocolError("Chat message must contain between 1 and 512 bytes.");
+        throw ProtocolError("Chat message must contain between 1 and 200 bytes.");
     }
-    const nlohmann::json payload{{"t", "chat"}, {"text", text}};
+    const nlohmann::json payload{{"type", "chat"}, {"text", text}};
     return payload.dump();
-}
-
-std::string makeResetMessage() {
-    return nlohmann::json{{"t", "reset"}}.dump();
 }
 
 } // namespace blockyard::network

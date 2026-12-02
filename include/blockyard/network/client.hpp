@@ -30,10 +30,8 @@ enum class NetworkEventType {
 };
 
 struct ConnectOptions final {
+    // Full endpoint, for example wss://host.example/ws?world=starter-yard.
     std::string endpoint;
-    // Optional value of the website's HttpOnly "session" cookie.
-    // Never log this value. It is sent only over a validated secure endpoint.
-    std::string sessionCookie;
     // Plain ws:// is permitted only for localhost development when explicitly enabled.
     bool allowInsecureLocalhost{false};
 };
@@ -57,14 +55,16 @@ public:
     [[nodiscard]] bool connect(const ConnectOptions& options, std::string* error = nullptr);
     void disconnect();
 
-    [[nodiscard]] bool sendInput(
-        std::uint64_t sequence,
-        double directionX,
-        double directionZ,
-        bool jump
+    [[nodiscard]] bool sendJoin(const std::string& name);
+    [[nodiscard]] bool sendState(
+        double x,
+        double y,
+        double z,
+        double rotationY,
+        double animation,
+        bool flying
     );
     [[nodiscard]] bool sendChat(const std::string& text);
-    [[nodiscard]] bool requestReset();
 
     [[nodiscard]] std::vector<NetworkEvent> pollEvents(std::size_t maximum = 64);
     [[nodiscard]] ConnectionState state() const noexcept;

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -11,12 +10,14 @@ namespace blockyard::network {
 
 enum class ServerMessageType {
     Welcome,
-    Roster,
-    State,
-    Event,
-    Parts,
+    Players,
+    PlayerJoined,
+    PlayerLeft,
+    BlockSet,
+    BlockRemoved,
+    Blocks,
+    WorldMeta,
     Chat,
-    Notice,
     Error,
     Unknown
 };
@@ -32,16 +33,18 @@ public:
 };
 
 inline constexpr std::size_t kMaximumServerMessageBytes = 64 * 1024;
-inline constexpr std::size_t kMaximumChatMessageBytes = 512;
+inline constexpr std::size_t kMaximumChatMessageBytes = 200;
 
 [[nodiscard]] ServerMessage parseServerMessage(std::string_view text);
-[[nodiscard]] std::string makeInputMessage(
-    std::uint64_t sequence,
-    double directionX,
-    double directionZ,
-    bool jump
+[[nodiscard]] std::string makeJoinMessage(std::string_view name);
+[[nodiscard]] std::string makeStateMessage(
+    double x,
+    double y,
+    double z,
+    double rotationY,
+    double animation,
+    bool flying
 );
 [[nodiscard]] std::string makeChatMessage(std::string_view text);
-[[nodiscard]] std::string makeResetMessage();
 
 } // namespace blockyard::network

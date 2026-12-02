@@ -3,6 +3,7 @@
 #include <raymath.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <string>
 
@@ -11,6 +12,9 @@ namespace {
 
 [[nodiscard]] Color parseColor(const std::string& value) {
     if (value.size() != 7 || value.front() != '#') return BLUE;
+    for (std::size_t index = 1; index < value.size(); ++index) {
+        if (!std::isxdigit(static_cast<unsigned char>(value[index]))) return BLUE;
+    }
     const auto channel = [&value](std::size_t offset) {
         return static_cast<unsigned char>(std::stoul(value.substr(offset, 2), nullptr, 16));
     };
@@ -33,13 +37,27 @@ void drawAvatar(const Model& cube, const game::Player& player) {
                     Vector3{width, height, depth}, tint);
     };
 
-    // Simple blocky placeholder avatar; account avatar cosmetics can be added later.
     piece(-0.5F, 1.0F, 0.0F, 1.0F, 2.0F, 1.0F, Color{54, 105, 190, 255});
     piece( 0.5F, 1.0F, 0.0F, 1.0F, 2.0F, 1.0F, Color{54, 105, 190, 255});
     piece(0.0F, 3.0F, 0.0F, 2.0F, 2.0F, 1.0F, Color{42, 116, 214, 255});
     piece(-1.5F, 3.0F, 0.0F, 1.0F, 2.0F, 1.0F, GOLD);
     piece( 1.5F, 3.0F, 0.0F, 1.0F, 2.0F, 1.0F, GOLD);
     piece(0.0F, 4.5F, 0.0F, 1.5F, 1.5F, 1.5F, Color{235, 190, 137, 255});
+}
+
+void drawRemoteAvatar(const Model& cube, const RemotePlayer& player) {
+    const Vector3 axis{0.0F, 1.0F, 0.0F};
+    const float yawDegrees = static_cast<float>(player.rotationY * 57.2957795131);
+    const Color body = parseColor(player.color);
+    const Vector3 feet{
+        static_cast<float>(player.x),
+        static_cast<float>(player.y),
+        static_cast<float>(player.z)
+    };
+    DrawModelEx(cube, Vector3{feet.x, feet.y + 0.95F, feet.z}, axis, yawDegrees,
+                Vector3{0.8F, 1.9F, 0.8F}, body);
+    DrawModelEx(cube, Vector3{feet.x, feet.y + 2.15F, feet.z}, axis, yawDegrees,
+                Vector3{0.55F, 0.55F, 0.55F}, Color{235, 190, 137, 255});
 }
 
 } // namespace
@@ -59,7 +77,13 @@ Renderer::~Renderer() {
     if (cylinder_.meshCount > 0) UnloadModel(cylinder_);
 }
 
-void Renderer::draw(const BlockyardMap& map, const game::Player& player, float deltaSeconds) {
+void Renderer::draw(
+    const BlockyardMap& map,
+    const game::Player& player,
+    float deltaSeconds,
+    const std::vector<RemotePlayer>& remotePlayers,
+    const std::string& networkStatus
+) {
     cameraDistance_ = std::clamp(cameraDistance_ - GetMouseWheelMove() * 2.0F, 10.0F, 36.0F);
 
     const float yaw = static_cast<float>(player.yaw);
@@ -89,12 +113,11 @@ void Renderer::draw(const BlockyardMap& map, const game::Player& player, float d
         const Vector3 scale{part.width, part.height, part.depth};
         const Color tint = parseColor(part.color);
         const Vector3 axis{0.0F, 1.0F, 0.0F};
-
-        // Wedges remain a box placeholder until the native ramp mesh milestone.
         const Model& model = part.shape == "cyl" ? cylinder_ : cube_;
         DrawModelEx(model, position, axis, part.rotationDegrees, scale, tint);
     }
 
+    for (const RemotePlayer& remote : remotePlayers) drawRemoteAvatar(cube_, remote);
     drawAvatar(cube_, player);
     EndMode3D();
 
@@ -106,6 +129,9 @@ void Renderer::draw(const BlockyardMap& map, const game::Player& player, float d
     DrawText(TextFormat("Coins: %i   Deaths: %i   Wins: %i",
                         player.coins, player.deaths, player.wins),
              16, 66, 18, DARKGRAY);
+    DrawText(TextFormat("Network: %s   Remote players: %i",
+                        networkStatus.c_str(), static_cast<int>(remotePlayers.size())),
+             16, 90, 18, DARKGRAY);
     EndDrawing();
 }
 

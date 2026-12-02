@@ -1,78 +1,93 @@
 # Native WebSocket Multiplayer
 
-## Goal
+## Verified backend contract
 
-Connect the native C++ client to the existing Blockyard map-host protocol. The
-native client reuses the website backend and its server-authoritative simulation;
-it does not introduce a second game server or a new wire protocol.
+The native client targets the existing Blockyard Node.js `ws` server. The
+server's WebSocket endpoint is:
 
-## Existing server contract
+```text
+wss://<host>/ws?world=<worldId>
+```
 
-Endpoint:
+This is not the older proposed `/ws/map/<gameId>` route. The server uses JSON
+objects with a `type` discriminator, not a `t` field.
 
-- `wss://<Blockyard-host>/ws/map/<gameId>`
-- Public room is the default. The server also accepts its existing private-room query parameters.
-- Authentication currently uses the website's HttpOnly `session` cookie.
+### Client-to-server messages
 
-Client messages:
+- Join: `{"type":"join","name":"Builder"}`
+- Player state: `{"type":"state","pos":{"x":0,"y":2,"z":0},"rotY":0,"anim":0,"fly":0}`
+- Chat: `{"type":"chat","text":"Hello"}`
 
-- Input: `{"t":"input","seq":1,"dx":0.0,"dz":1.0,"jump":false}`
-- Chat: `{"t":"chat","text":"Hello"}`
-- Reset: `{"t":"reset"}`
+The browser client sends player state at 15 Hz. The server publishes player
+snapshots at 20 Hz when at least two players are in the room. The server accepts
+client-reported positions; movement is not currently server-authoritative or
+validated against the native physics simulation.
 
-Server messages:
+### Server-to-client messages
 
-- `welcome`: assigned player ID, map metadata, simulation step and room details.
-- `roster`: player identities and avatar appearance.
-- `state`: authoritative local-player state and remote-player positions.
-- `event`: coin, death and finish events.
-- `parts`: server-side map-part changes.
-- `chat`, `notice` and `error`.
+- `welcome`: assigned player ID, player identity, spawn, world metadata,
+  palette, initial block list, and current remote players.
+- `players`: periodic player position/rotation/animation snapshots.
+- `playerJoined` and `playerLeft`: room membership changes.
+- `blockSet`, `blockRemoved`, and `blocks`: world edit notifications.
+- `worldMeta`: world metadata updates.
+- `chat`: chat or system message.
+- `error`: join, permission, or server error.
 
-The client sends input intent only. It must never send claimed positions, coins,
-wins or permissions. The server currently accepts at most 80 messages per
-second per connection; the game loop must send at the server's fixed cadence.
-
-## Implemented in the native networking foundation
+## Native integration implemented
 
 - IXWebSocket 11.4.6 provides asynchronous WebSocket transport.
 - Deployed endpoints require `wss://`; plain `ws://` is accepted only for
   explicitly enabled localhost development.
-- TLS uses system certificate roots and hostname verification. Certificate
-  validation must not be disabled in production.
-- Optional session-cookie forwarding is supported for an already acquired
-  session. The cookie is never logged and is rejected for malformed values.
-- A 10-second handshake timeout and 20-second ping interval are configured.
-- Automatic reconnect uses a bounded retry backoff.
-- Incoming text frames are parsed into typed message categories. Malformed,
-  binary and oversized messages are rejected.
-- Network callbacks publish events through a bounded, thread-safe queue so the
-  game thread can poll events without sharing renderer state with the network
-  thread.
-- Input, chat and reset messages are serialized by dedicated protocol helpers.
-  Movement values are checked for finiteness and clamped to the server's
-  expected -1..1 input range.
+- TLS uses system certificate roots and hostname verification.
+- The native client joins public rooms with a display name.
+- The game thread polls a bounded, thread-safe event queue; socket callbacks do
+  not mutate renderer or gameplay state.
+- The native client sends local player state at 15 Hz.
+- Welcome, player-join, player-leave, and periodic player snapshots update the
+  native remote-player list.
+- Remote player placeholders and a connection/remote-player status line are
+  rendered by the Windows client.
+- Protocol tests cover the backend's actual `type` messages and native
+  `join`, `state`, and `chat` serializers.
 
-## Remaining work
+## Current limitations
 
-1. Implement native sign-in against the existing HTTPS login flow, including
-   its optional two-step response, and store sessions using protected OS
-   credential storage. The current cookie option is only a transport handoff;
-   it is not an authentication implementation.
-2. Download and validate map data from the existing Blockyard API.
-3. Send sequenced input at the server's simulation cadence.
-4. Reconcile the predicted local player with the server's authoritative
-   `you` state and interpolate remote players.
-5. Handle room-full responses, stale sessions, reconnects and shutdown in the
-   game UI.
-6. Add integration tests against a controlled local WebSocket test server and
-   verify the live backend contract before calling multiplayer playable.
+1. The native client still loads its local JSON map. It does not yet download
+   the server's `welcome.blocks` or apply live block-edit notifications.
+2. The native client does not send the browser's optional Studio
+   `creatorKey`; private Studio drafts are therefore not joinable.
+3. There is no native login or credential storage. Public Blockyard rooms
+   currently use a display-name join and do not require the website's session
+   cookie.
+4. Remote-player positions are currently rendered directly from snapshots;
+   interpolation and reconciliation are not implemented.
+5. Native chat display/input, graceful room-level UX for all close codes, and
+   end-to-end testing against the deployed backend remain to be completed.
+
+## Running the native client
+
+Pass the exact WebSocket endpoint and a display name:
+
+```powershell
+blockyard-windows.exe --endpoint "wss://your-host/ws?world=starter-yard" --name "Builder"
+```
+
+For local development only:
+
+```powershell
+blockyard-windows.exe --endpoint "ws://localhost:3000/ws?world=starter-yard" --name "Builder" --allow-insecure-localhost
+```
+
+Without `--endpoint`, the client runs in offline mode. The endpoint must be
+the Blockyard backend origin, not the website's static asset URL if those are
+hosted separately.
 
 ## Security boundary
 
-Never embed permanent API secrets in the executable. Never ask users to paste
-passwords or session cookies into source code, command-line arguments or logs.
-A native login flow must send credentials only to the configured Blockyard
-HTTPS origin, and the session cookie must only be forwarded to that same
-origin over TLS. The current transport accepts a caller-supplied cookie value
-but does not obtain, refresh or persist it.
+Never embed permanent API secrets in the executable. Do not put passwords,
+session cookies, or creator keys in source code or command-line arguments.
+Production connections must use `wss://` with certificate and hostname
+validation enabled. The server currently trusts client-reported movement
+positions, so this transport integration must not be described as an
+anti-cheat or authoritative movement implementation.

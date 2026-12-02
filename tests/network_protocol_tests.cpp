@@ -1,6 +1,5 @@
 #include "blockyard/network/protocol.hpp"
 
-#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <limits>
@@ -31,40 +30,50 @@ void expectThrows(Function&& function, const char* message) {
 int main() {
     using namespace blockyard::network;
 
-    const auto welcome = parseServerMessage(R"({"t":"welcome","playerId":"p1"})");
+    const auto welcome = parseServerMessage(R"({"type":"welcome","id":7,"name":"Builder"})");
     expect(welcome.type == ServerMessageType::Welcome, "welcome message type is recognized");
-    expect(welcome.payload.at("playerId") == "p1", "server payload is preserved");
+    expect(welcome.payload.at("id") == 7, "server payload is preserved");
 
-    const auto unknown = parseServerMessage(R"({"t":"future-type","value":1})");
+    const auto snapshot = parseServerMessage(R"({"type":"players","list":[{"id":7}]})");
+    expect(snapshot.type == ServerMessageType::Players, "players snapshot is recognized");
+
+    const auto joined = parseServerMessage(R"({"type":"playerJoined","player":{"id":8}})");
+    expect(joined.type == ServerMessageType::PlayerJoined, "playerJoined event is recognized");
+
+    const auto unknown = parseServerMessage(R"({"type":"future-type","value":1})");
     expect(unknown.type == ServerMessageType::Unknown, "unknown message types remain forward-compatible");
 
     expectThrows([] { (void)parseServerMessage(""); }, "empty messages are rejected");
     expectThrows([] { (void)parseServerMessage("{broken"); }, "invalid JSON is rejected");
     expectThrows([] { (void)parseServerMessage(R"({"value":1})"); }, "missing type is rejected");
-    expectThrows([] { (void)parseServerMessage(R"({"t":4})"); }, "non-text type is rejected");
+    expectThrows([] { (void)parseServerMessage(R"({"type":4})"); }, "non-text type is rejected");
     expectThrows([] {
         (void)parseServerMessage(std::string(kMaximumServerMessageBytes + 1, 'x'));
     }, "oversized server messages are rejected");
 
-    const auto input = nlohmann::json::parse(makeInputMessage(42, 2.5, -3.0, true));
-    expect(input.at("t") == "input", "input message has the expected discriminator");
-    expect(input.at("seq") == 42, "input sequence number is preserved");
-    expect(std::abs(input.at("dx").get<double>() - 1.0) < 0.0001, "input direction is clamped");
-    expect(std::abs(input.at("dz").get<double>() + 1.0) < 0.0001, "negative input direction is clamped");
-    expect(input.at("jump") == true, "jump state is preserved");
+    const auto join = nlohmann::json::parse(makeJoinMessage("Kaden_1"));
+    expect(join.at("type") == "join", "join uses the backend discriminator");
+    expect(join.at("name") == "Kaden_1", "join includes the player name");
 
+    const auto state = nlohmann::json::parse(makeStateMessage(1.0, 2.0, 3.0, 0.5, 1.0, false));
+    expect(state.at("type") == "state", "movement uses the backend state message");
+    expect(state.at("pos").at("x") == 1.0, "state includes position");
+    expect(state.at("rotY") == 0.5, "state includes rotation");
+    expect(state.at("anim") == 1.0, "state includes animation state");
+    expect(state.at("fly") == 0, "state includes fly state");
+
+    expectThrows([] { (void)makeJoinMessage(""); }, "empty player names are rejected");
+    expectThrows([] { (void)makeJoinMessage("invalid/name"); }, "unsupported name characters are rejected");
     expectThrows([] {
-        (void)makeInputMessage(1, std::numeric_limits<double>::quiet_NaN(), 0.0, false);
-    }, "non-finite movement values are rejected");
+        (void)makeStateMessage(std::numeric_limits<double>::quiet_NaN(), 0.0, 0.0, 0.0, 0.0, false);
+    }, "non-finite player positions are rejected");
     expectThrows([] { (void)makeChatMessage(""); }, "empty chat messages are rejected");
     expectThrows([] {
         (void)makeChatMessage(std::string(kMaximumChatMessageBytes + 1, 'a'));
     }, "oversized chat messages are rejected");
 
     const auto chat = nlohmann::json::parse(makeChatMessage("Hello Blockyard"));
-    expect(chat.at("t") == "chat" && chat.at("text") == "Hello Blockyard", "chat message is encoded");
-    const auto reset = nlohmann::json::parse(makeResetMessage());
-    expect(reset.at("t") == "reset", "reset message is encoded");
+    expect(chat.at("type") == "chat" && chat.at("text") == "Hello Blockyard", "chat message matches backend format");
 
     if (failures != 0) {
         std::cerr << failures << " networking protocol test(s) failed.\n";

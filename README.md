@@ -18,21 +18,33 @@ historical project file is not the modern build system.
 - Portable C++ collision and gameplay simulation.
 - Local coins, checkpoints, jump pads, teleport pads, finish blocks and respawn.
 - Starter map and FPS/player diagnostics.
-- Native WebSocket transport foundation using IXWebSocket 11.4.6.
-- Typed Blockyard server-message parsing and input/chat/reset serialization.
-- Background WebSocket callbacks bridged to the game thread through a bounded
-  event queue.
+- Native WebSocket transport using IXWebSocket 11.4.6.
+- Protocol messages aligned with the existing Blockyard server contract.
+- Public-room join, periodic local player-state updates, and remote-player
+  snapshot handling.
+- Remote player placeholders and connection status display.
 
 ### Still to implement
 
-- Native login/session acquisition and authenticated map download.
-- Live server-authoritative movement reconciliation and remote-player interpolation.
-- Native game browser, chat and settings UI.
+- Download and apply server map blocks and live block-edit events.
+- Interpolate remote-player movement and reconcile local state.
+- Private Studio draft joining and creator-key handling.
+- Native chat UI and polished disconnect/rejoin UX.
 - Wedge/ramp mesh rendering (currently shown as a box placeholder).
 - Packaged tester release and live end-to-end multiplayer verification.
 
-The networking foundation is transport and protocol infrastructure, not a
-claim that online multiplayer is already playable. See
+The current networking milestone connects to the real backend protocol, but it
+does not yet make the native client feature-complete or anti-cheat protected.
+The server currently accepts client-reported movement positions. See
 [the networking milestone](docs/WEBSOCKET_MULTIPLAYER.md), the
 [renderer/map-loading milestone](docs/RENDERER_AND_MAP_LOADING.md), and the
 [migration plan](docs/PORTING_PLAN.md).
+
+### Connecting to a room
+
+```powershell
+blockyard-windows.exe --endpoint "wss://your-host/ws?world=starter-yard" --name "Builder"
+```
+
+Without `--endpoint`, the client runs offline. Local `ws://` endpoints require
+the explicit `--allow-insecure-localhost` option.
