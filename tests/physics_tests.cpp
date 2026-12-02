@@ -119,6 +119,12 @@ void testTeleport() {
     assert(std::abs(player.x - 20.0) < 1e-9);
 }
 
+void testWorldWithoutBaseplate() {
+    const World world = buildWorld({}, false);
+    assert(world.parts.empty());
+    assert(world.solids.empty());
+}
+
 void testFinish() {
     const std::vector<MapPart> map{
         MapPart{.kind = PartKind::Spawn, .x = 10.0, .y = 0.5, .z = 10.0,
@@ -147,6 +153,7 @@ int main() {
     testJump();
     testCheckpoint();
     testTeleport();
+    testWorldWithoutBaseplate();
     testFinish();
     std::cout << "All Blockyard physics tests passed.\n";
     return 0;
