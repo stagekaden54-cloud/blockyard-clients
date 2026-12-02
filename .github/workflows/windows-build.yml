@@ -5,6 +5,7 @@ on:
     branches:
       - windows-cpp-modernization
       - native-networking-foundation
+      - native-connection-integration
   pull_request:
     branches:
       - main
