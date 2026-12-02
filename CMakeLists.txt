@@ -13,8 +13,18 @@ set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
-# The map and physics libraries are portable and are tested on Linux as well
-# as Windows. raylib/GLFW is only needed for the actual Windows desktop client.
+# IXWebSocket uses OpenSSL for TLS on all CI platforms. Windows CI installs
+# OpenSSL through vcpkg; deployed connections always validate system CAs.
+find_package(OpenSSL REQUIRED)
+find_package(Threads REQUIRED)
+
+set(USE_TLS ON CACHE BOOL "" FORCE)
+set(USE_OPEN_SSL ON CACHE BOOL "" FORCE)
+set(USE_MBED_TLS OFF CACHE BOOL "" FORCE)
+set(USE_ZLIB OFF CACHE BOOL "" FORCE)
+set(IXWEBSOCKET_INSTALL OFF CACHE BOOL "" FORCE)
+
+# raylib/GLFW is only needed for the actual Windows desktop client.
 if(WIN32 AND BUILD_NATIVE_RENDERER)
     FetchContent_Declare(
         raylib
@@ -29,10 +39,16 @@ FetchContent_Declare(
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 
+FetchContent_Declare(
+    ixwebsocket
+    URL https://github.com/machinezone/IXWebSocket/archive/refs/tags/v11.4.6.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+
 if(WIN32 AND BUILD_NATIVE_RENDERER)
-    FetchContent_MakeAvailable(raylib nlohmann_json)
+    FetchContent_MakeAvailable(raylib nlohmann_json ixwebsocket)
 else()
-    FetchContent_MakeAvailable(nlohmann_json)
+    FetchContent_MakeAvailable(nlohmann_json ixwebsocket)
 endif()
 
 add_library(blockyard-game STATIC
@@ -48,6 +64,22 @@ target_include_directories(blockyard-map PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/incl
 target_compile_features(blockyard-map PUBLIC cxx_std_20)
 target_link_libraries(blockyard-map PUBLIC nlohmann_json::nlohmann_json)
 
+add_library(blockyard-protocol STATIC
+    src/network/protocol.cpp
+)
+target_include_directories(blockyard-protocol PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_features(blockyard-protocol PUBLIC cxx_std_20)
+target_link_libraries(blockyard-protocol PUBLIC nlohmann_json::nlohmann_json)
+
+add_library(blockyard-network STATIC
+    src/network/client.cpp
+)
+target_include_directories(blockyard-network PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_features(blockyard-network PUBLIC cxx_std_20)
+target_link_libraries(blockyard-network
+    PUBLIC blockyard-protocol ixwebsocket::ixwebsocket Threads::Threads
+)
+
 if(WIN32 AND BUILD_NATIVE_RENDERER)
     add_library(blockyard-renderer STATIC
         src/renderer.cpp
@@ -59,13 +91,15 @@ if(WIN32 AND BUILD_NATIVE_RENDERER)
     add_executable(blockyard-windows src/main.cpp)
     target_compile_features(blockyard-windows PRIVATE cxx_std_20)
     target_compile_definitions(blockyard-windows PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-    target_link_libraries(blockyard-windows PRIVATE blockyard-game blockyard-map blockyard-renderer raylib)
+    target_link_libraries(blockyard-windows PRIVATE
+        blockyard-game blockyard-map blockyard-renderer blockyard-network raylib
+    )
 else()
     message(STATUS "Native renderer disabled: building portable Blockyard modules and tests only.")
 endif()
 
 if(MSVC)
-    foreach(target blockyard-game blockyard-map)
+    foreach(target blockyard-game blockyard-map blockyard-protocol blockyard-network)
         target_compile_options(${target} PRIVATE /W4 /permissive- /Zc:__cplusplus)
     endforeach()
     if(TARGET blockyard-renderer)
@@ -75,7 +109,7 @@ if(MSVC)
         target_compile_options(blockyard-windows PRIVATE /W4 /permissive- /Zc:__cplusplus /EHsc)
     endif()
 else()
-    foreach(target blockyard-game blockyard-map)
+    foreach(target blockyard-game blockyard-map blockyard-protocol blockyard-network)
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endforeach()
 endif()
@@ -94,4 +128,9 @@ if(BUILD_TESTING)
     set_tests_properties(blockyard-map-loader PROPERTIES
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
+
+    add_executable(blockyard-network-protocol-tests tests/network_protocol_tests.cpp)
+    target_link_libraries(blockyard-network-protocol-tests PRIVATE blockyard-protocol)
+    target_compile_features(blockyard-network-protocol-tests PRIVATE cxx_std_20)
+    add_test(NAME blockyard-network-protocol COMMAND blockyard-network-protocol-tests)
 endif()
