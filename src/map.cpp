@@ -49,10 +49,15 @@ using Json = nlohmann::json;
     if (!source.is_object() || !source.contains("x") || !source.contains("y") ||
         !source.contains("z") || !source.at("x").is_number_integer() ||
         !source.at("y").is_number_integer() || !source.at("z").is_number_integer()) return false;
-    x = source.at("x").get<int>();
-    y = source.at("y").get<int>();
-    z = source.at("z").get<int>();
-    if (x < -64 || x > 64 || z < -64 || z > 64 || y < 0 || y >= 64) return false;
+    const double rawX = source.at("x").get<double>();
+    const double rawY = source.at("y").get<double>();
+    const double rawZ = source.at("z").get<double>();
+    if (!std::isfinite(rawX) || !std::isfinite(rawY) || !std::isfinite(rawZ) ||
+        std::floor(rawX) != rawX || std::floor(rawY) != rawY || std::floor(rawZ) != rawZ ||
+        rawX < -64 || rawX > 64 || rawZ < -64 || rawZ > 64 || rawY < 0 || rawY >= 64) return false;
+    x = static_cast<int>(rawX);
+    y = static_cast<int>(rawY);
+    z = static_cast<int>(rawZ);
     if (!source.contains("color") || !source.at("color").is_string()) return false;
     color = source.at("color").get<std::string>();
     return isHexColor(color) || color == "spawn" || color == "kill" || color == "checkpoint";
