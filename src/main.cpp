@@ -7,6 +7,7 @@
 #include <raylib.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cctype>
 #include <exception>
 #include <iostream>
