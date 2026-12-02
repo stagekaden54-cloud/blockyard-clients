@@ -40,7 +40,7 @@ namespace {
     }
 
     const std::size_t pathStart = endpoint.find('/', authorityStart);
-    if (pathStart == std::string::npos || endpoint.compare(pathStart, 9, "/ws/map/") != 0) {
+    if (pathStart == std::string::npos || endpoint.compare(pathStart, 8, "/ws/map/") != 0) {
         return false;
     }
     return endpoint.size() > pathStart + 8;
