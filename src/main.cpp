@@ -428,6 +428,8 @@ int main(int argc, char** argv) {
                 input.directionZ = (IsKeyDown(KEY_W) ? 1.0 : 0.0) -
                                    (IsKeyDown(KEY_S) ? 1.0 : 0.0);
                 jumpPending = jumpPending || IsKeyPressed(KEY_SPACE);
+            } else {
+                jumpPending = false;
             }
             while (accumulator >= fixedStep) {
                 input.jump = jumpPending;
