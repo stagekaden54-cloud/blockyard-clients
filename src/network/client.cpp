@@ -1,7 +1,6 @@
 #include "blockyard/network/client.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <utility>
 
 namespace blockyard::network {
@@ -67,7 +66,8 @@ bool Client::connect(const ConnectOptions& options, std::string* error) {
     }
 
     socket_.setUrl(options.endpoint);
-    socket_.setExtraHeaders({});
+    ix::WebSocketHttpHeaders headers;
+    socket_.setExtraHeaders(headers);
     socket_.setHandshakeTimeout(10);
     socket_.setPingInterval(20);
     socket_.enablePong();
