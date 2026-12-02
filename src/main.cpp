@@ -177,6 +177,12 @@ int main(int argc, char** argv) {
 
             session.update(frameTime, input);
 
+            // A reconnect or terminal disconnect invalidates any open chat draft.
+            if (!session.chatAvailable() && chatInputActive) {
+                chatInputActive = false;
+                chatDraft.clear();
+            }
+
             const auto remotePlayers = session.remotePlayers();
             const auto chatMessages = session.chatMessages();
             renderer.draw(

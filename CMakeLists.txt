@@ -13,16 +13,25 @@ set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
-# IXWebSocket uses OpenSSL for TLS. Deployed connections always validate
-# system certificate roots and hostnames.
-find_package(OpenSSL REQUIRED)
-find_package(Threads REQUIRED)
+# The current IXWebSocket adapter is used by desktop builds. Android provides
+# its own Transport adapter, so the NDK build must not fetch or link OpenSSL /
+# IXWebSocket merely to compile the shared runtime.
+if(NOT ANDROID)
+    find_package(OpenSSL REQUIRED)
+    find_package(Threads REQUIRED)
 
-set(USE_TLS ON CACHE BOOL "" FORCE)
-set(USE_OPEN_SSL ON CACHE BOOL "" FORCE)
-set(USE_MBED_TLS OFF CACHE BOOL "" FORCE)
-set(USE_ZLIB OFF CACHE BOOL "" FORCE)
-set(IXWEBSOCKET_INSTALL OFF CACHE BOOL "" FORCE)
+    set(USE_TLS ON CACHE BOOL "" FORCE)
+    set(USE_OPEN_SSL ON CACHE BOOL "" FORCE)
+    set(USE_MBED_TLS OFF CACHE BOOL "" FORCE)
+    set(USE_ZLIB OFF CACHE BOOL "" FORCE)
+    set(IXWEBSOCKET_INSTALL OFF CACHE BOOL "" FORCE)
+
+    FetchContent_Declare(
+        ixwebsocket
+        URL https://github.com/machinezone/IXWebSocket/archive/refs/tags/v11.4.6.tar.gz
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
+endif()
 
 # raylib/GLFW is only needed for the native Windows renderer in this milestone.
 if(WIN32 AND BUILD_NATIVE_RENDERER)
@@ -31,24 +40,13 @@ if(WIN32 AND BUILD_NATIVE_RENDERER)
         URL https://github.com/raysan5/raylib/archive/refs/tags/5.5.tar.gz
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     )
+    FetchContent_MakeAvailable(raylib nlohmann_json)
+else()
+    FetchContent_MakeAvailable(nlohmann_json)
 endif()
 
-FetchContent_Declare(
-    nlohmann_json
-    URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-)
-
-FetchContent_Declare(
-    ixwebsocket
-    URL https://github.com/machinezone/IXWebSocket/archive/refs/tags/v11.4.6.tar.gz
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-)
-
-if(WIN32 AND BUILD_NATIVE_RENDERER)
-    FetchContent_MakeAvailable(raylib nlohmann_json ixwebsocket)
-else()
-    FetchContent_MakeAvailable(nlohmann_json ixwebsocket)
+if(NOT ANDROID)
+    FetchContent_MakeAvailable(ixwebsocket)
 endif()
 
 # Platform-independent gameplay, map, protocol, and session modules.
@@ -81,16 +79,26 @@ target_link_libraries(blockyard-runtime
     PUBLIC blockyard-game blockyard-map blockyard-protocol
 )
 
-# IXWebSocket is one platform transport adapter, not a dependency of the shared
+set(BLOCKYARD_COMPILE_TARGETS
+    blockyard-game
+    blockyard-map
+    blockyard-protocol
+    blockyard-runtime
+)
+
+# IXWebSocket is a desktop transport adapter, not a dependency of the shared
 # gameplay/session runtime. Android can supply a different Transport adapter.
-add_library(blockyard-network STATIC
-    src/network/client.cpp
-)
-target_include_directories(blockyard-network PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_compile_features(blockyard-network PUBLIC cxx_std_20)
-target_link_libraries(blockyard-network
-    PUBLIC blockyard-protocol ixwebsocket::ixwebsocket Threads::Threads
-)
+if(NOT ANDROID)
+    add_library(blockyard-network STATIC
+        src/network/client.cpp
+    )
+    target_include_directories(blockyard-network PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_features(blockyard-network PUBLIC cxx_std_20)
+    target_link_libraries(blockyard-network
+        PUBLIC blockyard-protocol ixwebsocket::ixwebsocket Threads::Threads
+    )
+    list(APPEND BLOCKYARD_COMPILE_TARGETS blockyard-network)
+endif()
 
 if(WIN32 AND BUILD_NATIVE_RENDERER)
     add_library(blockyard-renderer STATIC
@@ -111,7 +119,7 @@ else()
 endif()
 
 if(MSVC)
-    foreach(target blockyard-game blockyard-map blockyard-protocol blockyard-runtime blockyard-network)
+    foreach(target IN LISTS BLOCKYARD_COMPILE_TARGETS)
         target_compile_options(${target} PRIVATE /W4 /permissive- /Zc:__cplusplus)
     endforeach()
     if(TARGET blockyard-renderer)
@@ -121,7 +129,7 @@ if(MSVC)
         target_compile_options(blockyard-windows PRIVATE /W4 /permissive- /Zc:__cplusplus /EHsc)
     endif()
 else()
-    foreach(target blockyard-game blockyard-map blockyard-protocol blockyard-runtime blockyard-network)
+    foreach(target IN LISTS BLOCKYARD_COMPILE_TARGETS)
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endforeach()
 endif()
@@ -146,10 +154,12 @@ if(BUILD_TESTING)
     target_compile_features(blockyard-network-protocol-tests PRIVATE cxx_std_20)
     add_test(NAME blockyard-network-protocol COMMAND blockyard-network-protocol-tests)
 
-    add_executable(blockyard-network-client-tests tests/network_client_tests.cpp)
-    target_link_libraries(blockyard-network-client-tests PRIVATE blockyard-network)
-    target_compile_features(blockyard-network-client-tests PRIVATE cxx_std_20)
-    add_test(NAME blockyard-network-client COMMAND blockyard-network-client-tests)
+    if(TARGET blockyard-network)
+        add_executable(blockyard-network-client-tests tests/network_client_tests.cpp)
+        target_link_libraries(blockyard-network-client-tests PRIVATE blockyard-network)
+        target_compile_features(blockyard-network-client-tests PRIVATE cxx_std_20)
+        add_test(NAME blockyard-network-client COMMAND blockyard-network-client-tests)
+    endif()
 
     add_executable(blockyard-session-tests tests/session_tests.cpp)
     target_link_libraries(blockyard-session-tests PRIVATE blockyard-runtime)
