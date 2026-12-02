@@ -5,6 +5,7 @@ on:
     branches:
       - windows-native-renderer
       - native-local-gameplay
+      - native-networking-foundation
   pull_request:
     branches:
       - main
