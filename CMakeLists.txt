@@ -13,6 +13,12 @@ set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
+FetchContent_Declare(
+    nlohmann_json
+    URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+
 # The current IXWebSocket adapter is used by desktop builds. Android provides
 # its own Transport adapter, so the NDK build must not fetch or link OpenSSL /
 # IXWebSocket merely to compile the shared runtime.
