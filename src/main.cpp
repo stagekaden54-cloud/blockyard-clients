@@ -162,8 +162,8 @@ int main(int argc, char** argv) {
             for (const auto& event : network.pollEvents()) {
                 if (event.type == blockyard::network::NetworkEventType::Connected) {
                     networkStatus = "Joining";
-                    joinedRoom = network.sendJoin(playerName);
-                    if (!joinedRoom) networkStatus = "Join send failed";
+                    joinedRoom = false;
+                    if (!network.sendJoin(playerName)) networkStatus = "Join send failed";
                 } else if (event.type == blockyard::network::NetworkEventType::Disconnected) {
                     networkStatus = "Disconnected";
                     joinedRoom = false;
