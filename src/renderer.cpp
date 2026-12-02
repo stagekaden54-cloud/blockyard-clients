@@ -105,8 +105,10 @@ void Renderer::draw(
     ClearBackground(Color{158, 204, 235, 255});
     BeginMode3D(camera_);
 
-    DrawPlane(Vector3{0.0F, -0.08F, 0.0F}, Vector2{2048.0F, 2048.0F}, parseColor(map.baseColor));
-    DrawGrid(40, 4.0F);
+    if (map.baseplate) {
+        DrawPlane(Vector3{0.0F, -0.08F, 0.0F}, Vector2{2048.0F, 2048.0F}, parseColor(map.baseColor));
+        DrawGrid(40, 4.0F);
+    }
 
     for (const MapPart& part : map.parts) {
         const Vector3 position{part.x, part.y, part.z};
