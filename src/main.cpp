@@ -116,6 +116,7 @@ int main(int argc, char** argv) {
 
     blockyard::game::World world = blockyard::game::buildWorld(physicsParts, map.baseplate);
     blockyard::game::Player player = blockyard::game::createPlayer(world);
+    std::array<double, 3> roomSpawn = world.spawn;
 
     blockyard::network::Client network;
     std::string networkStatus = "Offline";
@@ -199,7 +200,8 @@ int main(int argc, char** argv) {
                                 player.y = spawn.at("y").get<double>();
                                 player.z = spawn.at("z").get<double>();
                                 player.respawn = {player.x, player.y, player.z};
-                                world.spawn = player.respawn;
+                                roomSpawn = player.respawn;
+                                world.spawn = roomSpawn;
                                 player.verticalVelocity = 0.0;
                             }
                         }
@@ -258,7 +260,7 @@ int main(int argc, char** argv) {
                             physicsParts.reserve(map.parts.size());
                             for (const auto& part : map.parts) physicsParts.push_back(toPhysicsPart(part));
                             world = blockyard::game::buildWorld(physicsParts, map.baseplate);
-                            world.spawn = player.respawn;
+                            world.spawn = roomSpawn;
                         } else {
                             networkStatus = "Invalid map update";
                             std::cerr << "Ignored an invalid server block update.\n";
@@ -284,13 +286,14 @@ int main(int argc, char** argv) {
                                     spawn.at("x").is_number() && spawn.at("y").is_number() && spawn.at("z").is_number()) {
                                     player.respawn = {spawn.at("x").get<double>(), spawn.at("y").get<double>(),
                                                       spawn.at("z").get<double>()};
+                                    roomSpawn = player.respawn;
                                 }
                             }
                             physicsParts.clear();
                             physicsParts.reserve(map.parts.size());
                             for (const auto& part : map.parts) physicsParts.push_back(toPhysicsPart(part));
                             world = blockyard::game::buildWorld(physicsParts, map.baseplate);
-                            world.spawn = player.respawn;
+                            world.spawn = roomSpawn;
                         }
                         break;
                     case blockyard::network::ServerMessageType::Unknown:
