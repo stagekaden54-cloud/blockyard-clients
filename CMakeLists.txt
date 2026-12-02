@@ -13,8 +13,8 @@ set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
-# IXWebSocket uses OpenSSL for TLS on all CI platforms. Windows CI installs
-# OpenSSL through vcpkg; deployed connections always validate system CAs.
+# IXWebSocket uses OpenSSL for TLS. Deployed connections always validate
+# system certificate roots and hostnames.
 find_package(OpenSSL REQUIRED)
 find_package(Threads REQUIRED)
 
