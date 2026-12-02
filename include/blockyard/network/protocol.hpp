@@ -32,7 +32,7 @@ public:
     using std::runtime_error::runtime_error;
 };
 
-inline constexpr std::size_t kMaximumServerMessageBytes = 64 * 1024;
+inline constexpr std::size_t kMaximumServerMessageBytes = 2 * 1024 * 1024;
 inline constexpr std::size_t kMaximumChatMessageBytes = 200;
 
 [[nodiscard]] ServerMessage parseServerMessage(std::string_view text);
