@@ -5,6 +5,7 @@ on:
     branches:
       - windows-native-renderer
       - native-local-gameplay
+      - native-networking-foundation
   pull_request:
     branches:
       - main
@@ -17,8 +18,15 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Install OpenSSL
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe" install openssl:x64-windows
+
       - name: Configure x64 build
-        run: cmake -S . -B build -A x64 -DBUILD_TESTING=ON -DBUILD_NATIVE_RENDERER=ON
+        shell: pwsh
+        run: |
+          cmake -S . -B build -A x64 -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DBUILD_TESTING=ON -DBUILD_NATIVE_RENDERER=ON
 
       - name: Build native client and tests
         run: cmake --build build --config Release --parallel
