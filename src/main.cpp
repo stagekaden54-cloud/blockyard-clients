@@ -185,7 +185,7 @@ int main(int argc, char** argv) {
                             world = blockyard::game::buildWorld(physicsParts, map.baseplate);
                         } catch (const std::exception& error) {
                             networkStatus = "Map sync failed";
-                            std::cerr << "Could not load server world: " << error.what() << '\\n';
+                            std::cerr << "Could not load server world: " << error.what() << '\n';
                             joinedRoom = false;
                             break;
                         }
@@ -261,7 +261,7 @@ int main(int argc, char** argv) {
                             world.spawn = player.respawn;
                         } else {
                             networkStatus = "Invalid map update";
-                            std::cerr << "Ignored an invalid server block update.\\n";
+                            std::cerr << "Ignored an invalid server block update.\n";
                         }
                         break;
                     case blockyard::network::ServerMessageType::WorldMeta:
