@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <nlohmann/json.hpp>
 
 int main() {
     const blockyard::BlockyardMap map =
