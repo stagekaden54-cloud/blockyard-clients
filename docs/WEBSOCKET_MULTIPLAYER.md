@@ -51,6 +51,9 @@ validated against the native physics simulation.
 - Server block coordinates are converted from integer cell coordinates to
   centered 1×1×1 native parts; `spawn`, `kill`, and `checkpoint`
   special cells map to the corresponding native gameplay types.
+- Native player dimensions, movement speed, gravity, jump impulse, and world
+  bounds are aligned with the browser client's world-unit constants so player
+  state messages use the same coordinate scale.
 - Welcome payloads are bounded at 2 MiB to accommodate large world snapshots.
 - Welcome, player-join, player-leave, and periodic player snapshots update the
   native remote-player list.
