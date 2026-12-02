@@ -234,10 +234,10 @@ void substep(Player& player, const World& world, const Input& input, double dt, 
 
 } // namespace
 
-World buildWorld(const std::vector<MapPart>& mapParts) {
+World buildWorld(const std::vector<MapPart>& mapParts, bool baseplate) {
     World world;
     bool haveSpawn = false;
-    world.parts.reserve(mapParts.size() + 1);
+    world.parts.reserve(mapParts.size() + (baseplate ? 1U : 0U));
 
     for (std::size_t i = 0; i < mapParts.size(); ++i) {
         const auto& source = mapParts[i];
@@ -283,16 +283,18 @@ World buildWorld(const std::vector<MapPart>& mapParts) {
         }
     }
 
-    WorldPart ground;
-    ground.index = static_cast<int>(world.parts.size());
-    ground.kind = PartKind::Ground;
-    ground.y = -0.5;
-    ground.halfWidth = kWorldLimit;
-    ground.halfHeight = 0.5;
-    ground.halfDepth = kWorldLimit;
-    ground.reach = std::numeric_limits<double>::infinity();
-    world.parts.push_back(ground);
-    world.solids.push_back(ground.index);
+    if (baseplate) {
+        WorldPart ground;
+        ground.index = static_cast<int>(world.parts.size());
+        ground.kind = PartKind::Ground;
+        ground.y = -0.5;
+        ground.halfWidth = kWorldLimit;
+        ground.halfHeight = 0.5;
+        ground.halfDepth = kWorldLimit;
+        ground.reach = std::numeric_limits<double>::infinity();
+        world.parts.push_back(ground);
+        world.solids.push_back(ground.index);
+    }
     return world;
 }
 
