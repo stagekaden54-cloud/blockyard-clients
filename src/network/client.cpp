@@ -40,18 +40,11 @@ namespace {
     }
 
     const std::size_t pathStart = endpoint.find('/', authorityStart);
-    if (pathStart == std::string::npos || endpoint.compare(pathStart, 8, "/ws/map/") != 0) {
+    if (pathStart == std::string::npos || endpoint.compare(pathStart, 4, "/ws?") != 0) {
         return false;
     }
-    return endpoint.size() > pathStart + 8;
-}
-
-[[nodiscard]] bool isValidSessionCookie(const std::string& cookie) {
-    if (cookie.size() > 2048 || hasControlCharacters(cookie) ||
-        cookie.find(';') != std::string::npos || cookie.find(' ') != std::string::npos) {
-        return false;
-    }
-    return true;
+    const std::string query = endpoint.substr(pathStart + 4);
+    return query.rfind("world=", 0) == 0 && query.size() > 6;
 }
 
 } // namespace
@@ -68,22 +61,13 @@ bool Client::connect(const ConnectOptions& options, std::string* error) {
     }
     if (!isAllowedEndpoint(options.endpoint, options.allowInsecureLocalhost)) {
         if (error != nullptr) {
-            *error = "Endpoint must use wss:// and /ws/map/{gameId}; ws:// is allowed only for explicitly enabled localhost development.";
+            *error = "Endpoint must use wss://host/ws?world={worldId}; ws:// is allowed only for explicitly enabled localhost development.";
         }
         return false;
     }
-    if (!isValidSessionCookie(options.sessionCookie)) {
-        if (error != nullptr) *error = "Session cookie contains invalid characters or exceeds 2048 bytes.";
-        return false;
-    }
-
-    ix::WebSocketHttpHeaders headers;
-    if (!options.sessionCookie.empty()) {
-        headers["Cookie"] = "session=" + options.sessionCookie;
-    }
 
     socket_.setUrl(options.endpoint);
-    socket_.setExtraHeaders(headers);
+    socket_.setExtraHeaders({});
     socket_.setHandshakeTimeout(10);
     socket_.setPingInterval(20);
     socket_.enablePong();
@@ -115,14 +99,24 @@ void Client::disconnect() {
     state_.store(ConnectionState::Disconnected);
 }
 
-bool Client::sendInput(
-    std::uint64_t sequence,
-    double directionX,
-    double directionZ,
-    bool jump
+bool Client::sendJoin(const std::string& name) {
+    try {
+        return sendText(makeJoinMessage(name));
+    } catch (const ProtocolError&) {
+        return false;
+    }
+}
+
+bool Client::sendState(
+    double x,
+    double y,
+    double z,
+    double rotationY,
+    double animation,
+    bool flying
 ) {
     try {
-        return sendText(makeInputMessage(sequence, directionX, directionZ, jump));
+        return sendText(makeStateMessage(x, y, z, rotationY, animation, flying));
     } catch (const ProtocolError&) {
         return false;
     }
@@ -134,10 +128,6 @@ bool Client::sendChat(const std::string& text) {
     } catch (const ProtocolError&) {
         return false;
     }
-}
-
-bool Client::requestReset() {
-    return sendText(makeResetMessage());
 }
 
 std::vector<NetworkEvent> Client::pollEvents(std::size_t maximum) {
