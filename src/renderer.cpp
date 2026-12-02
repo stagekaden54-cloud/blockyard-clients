@@ -3,6 +3,7 @@
 #include <raymath.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <string>
 
@@ -11,6 +12,9 @@ namespace {
 
 [[nodiscard]] Color parseColor(const std::string& value) {
     if (value.size() != 7 || value.front() != '#') return BLUE;
+    for (std::size_t index = 1; index < value.size(); ++index) {
+        if (!std::isxdigit(static_cast<unsigned char>(value[index]))) return BLUE;
+    }
     const auto channel = [&value](std::size_t offset) {
         return static_cast<unsigned char>(std::stoul(value.substr(offset, 2), nullptr, 16));
     };
