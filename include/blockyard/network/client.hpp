@@ -15,16 +15,27 @@
 
 namespace blockyard::network {
 
+inline constexpr std::uint32_t kMinimumReconnectWaitMilliseconds = 1000;
+inline constexpr std::uint32_t kMaximumReconnectWaitMilliseconds = 15000;
+
+// Blockyard uses application close codes in the 4000-4999 range for room
+// rejection. Retrying those codes indefinitely cannot repair the request.
+[[nodiscard]] constexpr bool isTerminalServerCloseCode(std::uint16_t code) noexcept {
+    return code >= 4000 && code <= 4999;
+}
+
 enum class ConnectionState {
     Disconnected,
     Connecting,
     Connected,
+    Reconnecting,
     Closing
 };
 
 enum class NetworkEventType {
     Connected,
     Disconnected,
+    Reconnecting,
     Message,
     Error
 };
@@ -40,6 +51,8 @@ struct NetworkEvent final {
     NetworkEventType type{NetworkEventType::Error};
     std::optional<ServerMessage> message;
     std::string detail;
+    std::uint32_t retryCount{0};
+    std::uint32_t retryWaitMilliseconds{0};
 };
 
 class Client final {

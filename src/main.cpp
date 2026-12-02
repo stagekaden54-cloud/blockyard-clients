@@ -240,18 +240,52 @@ int main(int argc, char** argv) {
 
             for (const auto& event : network.pollEvents()) {
                 if (event.type == blockyard::network::NetworkEventType::Connected) {
-                    networkStatus = "Joining";
+                    const bool wasReconnecting = event.detail.rfind("Connection restored", 0) == 0;
+                    networkStatus = wasReconnecting ? "Reconnected; rejoining room" : "Joining";
                     joinedRoom = false;
+                    ownPlayerId = -1;
+                    remotePlayers.clear();
                     chatInputActive = false;
                     chatDraft.clear();
+                    networkAccumulator = 0.0;
+                    if (wasReconnecting) {
+                        addChatLine(chatHistory, {"System", "Connection restored. Rejoining room...", true});
+                    }
                     if (!network.sendJoin(playerName)) networkStatus = "Join send failed";
+                } else if (event.type == blockyard::network::NetworkEventType::Reconnecting) {
+                    const bool wasInRoom = joinedRoom;
+                    joinedRoom = false;
+                    ownPlayerId = -1;
+                    remotePlayers.clear();
+                    chatInputActive = false;
+                    chatDraft.clear();
+                    jumpPending = false;
+                    networkAccumulator = 0.0;
+                    networkStatus = "Reconnecting";
+                    if (event.retryCount > 0) {
+                        const std::uint32_t waitSeconds =
+                            (event.retryWaitMilliseconds + 999U) / 1000U;
+                        networkStatus += " (attempt " + std::to_string(event.retryCount) +
+                            ", next retry in about " + std::to_string(waitSeconds) + "s)";
+                    }
+                    if (wasInRoom) {
+                        addChatLine(chatHistory, {"System", "Connection lost. Reconnecting...", true});
+                    }
+                    if (!event.detail.empty()) {
+                        std::cerr << "Network reconnect: " << event.detail << '\n';
+                    }
                 } else if (event.type == blockyard::network::NetworkEventType::Disconnected) {
-                    networkStatus = "Disconnected";
+                    const bool wasInRoom = joinedRoom;
+                    networkStatus = event.detail.empty() ? "Disconnected" : event.detail;
                     joinedRoom = false;
                     chatInputActive = false;
                     chatDraft.clear();
                     ownPlayerId = -1;
                     remotePlayers.clear();
+                    jumpPending = false;
+                    if (wasInRoom) {
+                        addChatLine(chatHistory, {"System", "Disconnected from the room.", true});
+                    }
                 } else if (event.type == blockyard::network::NetworkEventType::Error) {
                     networkStatus = "Network error";
                     std::cerr << "Network error: " << event.detail << '\n';
@@ -458,6 +492,9 @@ int main(int argc, char** argv) {
             const std::vector<blockyard::ChatMessageLine> chatList(chatHistory.begin(), chatHistory.end());
             if (network.state() == blockyard::network::ConnectionState::Connecting) {
                 networkStatus = "Connecting";
+            } else if (network.state() == blockyard::network::ConnectionState::Reconnecting &&
+                       networkStatus.rfind("Reconnecting", 0) != 0) {
+                networkStatus = "Reconnecting";
             }
             renderer.draw(map, player, frameTime, remoteList, networkStatus,
                           chatList, chatAvailable, chatInputActive, chatDraft);

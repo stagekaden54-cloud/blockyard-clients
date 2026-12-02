@@ -27,12 +27,13 @@ historical project file is not the modern build system.
 - Native player physics and avatar scale aligned with the browser world units.
 - Remote player placeholders with smoothed movement and connection status display.
 - Native multiplayer room chat with Enter-to-type, bounded message input, and player/system message history.
+- Automatic WebSocket recovery with capped exponential backoff, same-room rejoin, and fresh world/roster snapshots.
 
 ### Still to implement
 
 - Reconcile local movement against server-authoritative state.
 - Private Studio draft joining and creator-key handling.
-- Polished disconnect/rejoin UX.
+- Manual reconnect controls and configurable retry settings.
 - Wedge/ramp mesh rendering (currently shown as a box placeholder).
 - Packaged tester release and live end-to-end multiplayer verification.
 

@@ -54,7 +54,8 @@ Client::~Client() {
 
 bool Client::connect(const ConnectOptions& options, std::string* error) {
     const ConnectionState current = state();
-    if (current == ConnectionState::Connecting || current == ConnectionState::Connected) {
+    if (current == ConnectionState::Connecting || current == ConnectionState::Connected ||
+        current == ConnectionState::Reconnecting || current == ConnectionState::Closing) {
         if (error != nullptr) *error = "A connection is already active.";
         return false;
     }
@@ -72,8 +73,10 @@ bool Client::connect(const ConnectOptions& options, std::string* error) {
     socket_.setPingInterval(20);
     socket_.enablePong();
     socket_.enableAutomaticReconnection();
-    socket_.setMinWaitBetweenReconnectionRetries(1);
-    socket_.setMaxWaitBetweenReconnectionRetries(15);
+    // IXWebSocket expresses these retry waits in milliseconds, not seconds.
+    // Use capped exponential backoff rather than retrying every few milliseconds.
+    socket_.setMinWaitBetweenReconnectionRetries(kMinimumReconnectWaitMilliseconds);
+    socket_.setMaxWaitBetweenReconnectionRetries(kMaximumReconnectWaitMilliseconds);
 
     ix::SocketTLSOptions tlsOptions;
     tlsOptions.caFile = "SYSTEM";
@@ -153,18 +156,54 @@ void Client::handleSocketMessage(const ix::WebSocketMessagePtr& message) {
     if (!message) return;
 
     switch (message->type) {
-    case ix::WebSocketMessageType::Open:
-        state_.store(ConnectionState::Connected);
-        enqueueEvent({NetworkEventType::Connected, std::nullopt, "WebSocket connection opened."});
+    case ix::WebSocketMessageType::Open: {
+        const ConnectionState previous = state_.exchange(ConnectionState::Connected);
+        const std::string detail = previous == ConnectionState::Reconnecting
+            ? "Connection restored; rejoining room."
+            : "WebSocket connection opened.";
+        enqueueEvent({NetworkEventType::Connected, std::nullopt, detail});
         break;
+    }
     case ix::WebSocketMessageType::Close:
         if (state() != ConnectionState::Closing) {
-            state_.store(ConnectionState::Disconnected);
+            const std::uint16_t code = message->closeInfo.code;
+            if (isTerminalServerCloseCode(code)) {
+                socket_.disableAutomaticReconnection();
+                state_.store(ConnectionState::Disconnected);
+                std::string detail = "Server closed the room connection (" +
+                    std::to_string(code) + ")";
+                if (!message->closeInfo.reason.empty()) {
+                    detail += ": " + message->closeInfo.reason;
+                }
+                enqueueEvent({NetworkEventType::Disconnected, std::nullopt, detail});
+            } else {
+                const ConnectionState previous = state_.exchange(ConnectionState::Reconnecting);
+                if (previous != ConnectionState::Reconnecting) {
+                    std::string detail = "Connection lost; retrying automatically.";
+                    if (!message->closeInfo.reason.empty()) {
+                        detail += " " + message->closeInfo.reason;
+                    }
+                    enqueueEvent({NetworkEventType::Reconnecting, std::nullopt, detail});
+                }
+            }
         }
-        enqueueEvent({NetworkEventType::Disconnected, std::nullopt, message->closeInfo.reason});
         break;
     case ix::WebSocketMessageType::Error:
-        enqueueEvent({NetworkEventType::Error, std::nullopt, message->errorInfo.reason});
+        if (state() != ConnectionState::Closing && socket_.isAutomaticReconnectionEnabled()) {
+            state_.store(ConnectionState::Reconnecting);
+            NetworkEvent event{
+                NetworkEventType::Reconnecting,
+                std::nullopt,
+                message->errorInfo.reason
+            };
+            event.retryCount = message->errorInfo.retries;
+            event.retryWaitMilliseconds = message->errorInfo.wait_time > 0.0
+                ? static_cast<std::uint32_t>(message->errorInfo.wait_time)
+                : 0;
+            enqueueEvent(std::move(event));
+        } else {
+            enqueueEvent({NetworkEventType::Error, std::nullopt, message->errorInfo.reason});
+        }
         break;
     case ix::WebSocketMessageType::Message:
         if (message->binary) {
