@@ -90,9 +90,8 @@ bool Client::connect(const ConnectOptions& options, std::string* error) {
 }
 
 void Client::disconnect() {
-    const ConnectionState current = state();
-    if (current == ConnectionState::Disconnected) return;
-
+    // Stop even when the last close callback already marked the state disconnected:
+    // IXWebSocket may still be waiting to perform an automatic reconnect.
     state_.store(ConnectionState::Closing);
     socket_.disableAutomaticReconnection();
     socket_.stop();
