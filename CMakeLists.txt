@@ -12,6 +12,7 @@ option(BUILD_NATIVE_RENDERER "Build the native raylib renderer and Windows app" 
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 FetchContent_Declare(
     nlohmann_json
@@ -122,6 +123,21 @@ if(WIN32 AND BUILD_NATIVE_RENDERER)
     )
 else()
     message(STATUS "Native renderer disabled: building portable Blockyard modules and tests only.")
+endif()
+
+# Android's Kotlin application loads this JNI bridge. It links the same
+# platform-independent runtime as the Windows application; Android networking
+# and rendering adapters are intentionally separate future milestones.
+if(ANDROID)
+    add_library(blockyard-android-core SHARED
+        android/app/src/main/cpp/jni_bridge.cpp
+    )
+    target_compile_features(blockyard-android-core PRIVATE cxx_std_20)
+    target_compile_definitions(blockyard-android-core PRIVATE
+        BLOCKYARD_VERSION="${PROJECT_VERSION}"
+    )
+    target_link_libraries(blockyard-android-core PRIVATE blockyard-runtime)
+    list(APPEND BLOCKYARD_COMPILE_TARGETS blockyard-android-core)
 endif()
 
 if(MSVC)
