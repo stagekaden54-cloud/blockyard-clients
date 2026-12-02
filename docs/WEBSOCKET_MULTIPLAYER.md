@@ -57,10 +57,15 @@ validated against the native physics simulation.
 - Welcome payloads are bounded at 2 MiB to accommodate large world snapshots.
 - Welcome, player-join, player-leave, and periodic player snapshots update the
   native remote-player list.
-- Remote player placeholders and a connection/remote-player status line are
-  rendered by the Windows client.
-- Protocol tests cover the backend's actual `type` messages and native
-  `join`, `state`, and `chat` serializers.
+- Remote player placeholders are rendered with render-frame interpolation,
+  shortest-path yaw smoothing, and teleport/respawn snapping.
+- Native room chat opens with Enter, accepts a bounded single-line message,
+  and displays recent player messages plus server-generated join/leave notices.
+- Incoming chat text is sanitized for display and the local history is capped;
+  socket callbacks continue to communicate with the game thread through the
+  bounded event queue.
+- Protocol tests cover server chat broadcasts, system notices, the native chat
+  serializer, and rejection of oversized or control-character chat input.
 
 ## Current limitations
 
@@ -69,10 +74,10 @@ validated against the native physics simulation.
 2. There is no native login or credential storage. Public Blockyard rooms
    currently use a display-name join and do not require the website's session
    cookie.
-3. Remote-player positions are currently rendered directly from snapshots;
-   interpolation and reconciliation are not implemented.
-4. Native chat display/input, graceful room-level UX for all close codes, and
-   end-to-end testing against the deployed backend remain to be completed.
+3. Movement is still client-reported; the server does not yet validate native
+   movement against authoritative physics.
+4. Graceful room-level UX for every close code and end-to-end multiplayer
+   testing against the deployed backend remain to be completed.
 
 ## Running the native client
 

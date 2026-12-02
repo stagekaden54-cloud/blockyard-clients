@@ -22,6 +22,12 @@ struct RemotePlayer final {
     bool moving{false};
 };
 
+struct ChatMessageLine final {
+    std::string sender;
+    std::string text;
+    bool system{false};
+};
+
 class Renderer final {
 public:
     Renderer();
@@ -35,7 +41,11 @@ public:
         const game::Player& player,
         float deltaSeconds,
         const std::vector<RemotePlayer>& remotePlayers = {},
-        const std::string& networkStatus = "Offline"
+        const std::string& networkStatus = "Offline",
+        const std::vector<ChatMessageLine>& chatMessages = {},
+        bool chatAvailable = false,
+        bool chatInputActive = false,
+        const std::string& chatDraft = {}
     );
 
 private:

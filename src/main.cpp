@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
+#include <deque>
 #include <exception>
 #include <iostream>
 #include <map>
@@ -73,6 +75,78 @@ namespace {
     } catch (const nlohmann::json::exception&) {
         return false;
     }
+}
+
+[[nodiscard]] std::string sanitizeChatText(const std::string& source) {
+    std::string result;
+    result.reserve(std::min(source.size(), blockyard::network::kMaximumChatMessageBytes));
+    for (const unsigned char character : source) {
+        if (character < 0x20 || character == 0x7f) continue;
+        if (result.size() >= blockyard::network::kMaximumChatMessageBytes) break;
+        result.push_back(static_cast<char>(character));
+    }
+    return result;
+}
+
+[[nodiscard]] bool appendChatCodepoint(std::string& value, int codepoint) {
+    if (codepoint < 0x20 || (codepoint >= 0x7f && codepoint <= 0x9f) ||
+        codepoint > 0x10ffff || (codepoint >= 0xd800 && codepoint <= 0xdfff)) {
+        return false;
+    }
+
+    char encoded[4]{};
+    std::size_t length = 0;
+    if (codepoint <= 0x7f) {
+        encoded[0] = static_cast<char>(codepoint);
+        length = 1;
+    } else if (codepoint <= 0x7ff) {
+        encoded[0] = static_cast<char>(0xc0 | (codepoint >> 6));
+        encoded[1] = static_cast<char>(0x80 | (codepoint & 0x3f));
+        length = 2;
+    } else if (codepoint <= 0xffff) {
+        encoded[0] = static_cast<char>(0xe0 | (codepoint >> 12));
+        encoded[1] = static_cast<char>(0x80 | ((codepoint >> 6) & 0x3f));
+        encoded[2] = static_cast<char>(0x80 | (codepoint & 0x3f));
+        length = 3;
+    } else {
+        encoded[0] = static_cast<char>(0xf0 | (codepoint >> 18));
+        encoded[1] = static_cast<char>(0x80 | ((codepoint >> 12) & 0x3f));
+        encoded[2] = static_cast<char>(0x80 | ((codepoint >> 6) & 0x3f));
+        encoded[3] = static_cast<char>(0x80 | (codepoint & 0x3f));
+        length = 4;
+    }
+
+    if (value.size() + length > blockyard::network::kMaximumChatMessageBytes) return false;
+    value.append(encoded, length);
+    return true;
+}
+
+void removeLastChatCodepoint(std::string& value) {
+    if (value.empty()) return;
+    std::size_t start = value.size() - 1;
+    while (start > 0 &&
+           (static_cast<unsigned char>(value[start]) & 0xc0) == 0x80) {
+        --start;
+    }
+    value.resize(start);
+}
+
+[[nodiscard]] std::string trimChatText(std::string value) {
+    const auto first = std::find_if_not(value.begin(), value.end(), [](unsigned char character) {
+        return std::isspace(character) != 0;
+    });
+    const auto last = std::find_if_not(value.rbegin(), value.rend(), [](unsigned char character) {
+        return std::isspace(character) != 0;
+    }).base();
+    if (first >= last) return {};
+    return std::string(first, last);
+}
+
+void addChatLine(std::deque<blockyard::ChatMessageLine>& messages, blockyard::ChatMessageLine line) {
+    if (line.text.empty()) return;
+    constexpr std::size_t maximumHistory = 40;
+    if (messages.size() >= maximumHistory) messages.pop_front();
+    messages.push_back(std::move(line));
 }
 
 } // namespace
@@ -153,8 +227,11 @@ int main(int argc, char** argv) {
         double networkAccumulator = 0.0;
         bool jumpPending = false;
         bool joinedRoom = false;
+        bool chatInputActive = false;
+        std::string chatDraft;
         int ownPlayerId = -1;
         std::map<int, blockyard::RemotePlayer> remotePlayers;
+        std::deque<blockyard::ChatMessageLine> chatHistory;
 
         while (!WindowShouldClose()) {
             const float frameTime = std::min(GetFrameTime(), 0.1F);
@@ -165,10 +242,14 @@ int main(int argc, char** argv) {
                 if (event.type == blockyard::network::NetworkEventType::Connected) {
                     networkStatus = "Joining";
                     joinedRoom = false;
+                    chatInputActive = false;
+                    chatDraft.clear();
                     if (!network.sendJoin(playerName)) networkStatus = "Join send failed";
                 } else if (event.type == blockyard::network::NetworkEventType::Disconnected) {
                     networkStatus = "Disconnected";
                     joinedRoom = false;
+                    chatInputActive = false;
+                    chatDraft.clear();
                     ownPlayerId = -1;
                     remotePlayers.clear();
                 } else if (event.type == blockyard::network::NetworkEventType::Error) {
@@ -246,7 +327,15 @@ int main(int argc, char** argv) {
                         break;
                     case blockyard::network::ServerMessageType::Chat:
                         if (payload.contains("text") && payload.at("text").is_string()) {
-                            std::cout << "[chat] " << payload.at("text").get<std::string>() << '\n';
+                            blockyard::ChatMessageLine line;
+                            line.text = sanitizeChatText(payload.at("text").get<std::string>());
+                            line.system = payload.contains("system") && payload.at("system").is_boolean() &&
+                                          payload.at("system").get<bool>();
+                            if (!line.system && payload.contains("from") && payload.at("from").is_string()) {
+                                line.sender = sanitizeChatText(payload.at("from").get<std::string>());
+                            }
+                            if (!line.system && line.sender.empty()) line.sender = "Player";
+                            addChatLine(chatHistory, std::move(line));
                         }
                         break;
                     case blockyard::network::ServerMessageType::Error:
@@ -303,13 +392,45 @@ int main(int argc, char** argv) {
                 }
             }
 
-            blockyard::game::Input input;
-            input.directionX = (IsKeyDown(KEY_D) ? 1.0 : 0.0) -
-                               (IsKeyDown(KEY_A) ? 1.0 : 0.0);
-            input.directionZ = (IsKeyDown(KEY_W) ? 1.0 : 0.0) -
-                               (IsKeyDown(KEY_S) ? 1.0 : 0.0);
-            jumpPending = jumpPending || IsKeyPressed(KEY_SPACE);
+            const bool chatAvailable = joinedRoom &&
+                network.state() == blockyard::network::ConnectionState::Connected;
+            bool blockGameplayInput = chatInputActive;
+            if (!chatInputActive && chatAvailable && IsKeyPressed(KEY_ENTER)) {
+                chatInputActive = true;
+                blockGameplayInput = true;
+                chatDraft.clear();
+            } else if (chatInputActive) {
+                blockGameplayInput = true;
+                if (IsKeyPressed(KEY_ESCAPE)) {
+                    chatInputActive = false;
+                    chatDraft.clear();
+                } else if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) {
+                    const std::string outgoing = trimChatText(chatDraft);
+                    if (!outgoing.empty() && !network.sendChat(outgoing)) {
+                        addChatLine(chatHistory, {"System", "Message could not be sent.", true});
+                    }
+                    chatInputActive = false;
+                    chatDraft.clear();
+                } else {
+                    if (IsKeyPressed(KEY_BACKSPACE)) removeLastChatCodepoint(chatDraft);
+                    int character = GetCharPressed();
+                    while (character > 0) {
+                        (void)appendChatCodepoint(chatDraft, character);
+                        character = GetCharPressed();
+                    }
+                }
+            }
 
+            blockyard::game::Input input;
+            if (!blockGameplayInput) {
+                input.directionX = (IsKeyDown(KEY_D) ? 1.0 : 0.0) -
+                                   (IsKeyDown(KEY_A) ? 1.0 : 0.0);
+                input.directionZ = (IsKeyDown(KEY_W) ? 1.0 : 0.0) -
+                                   (IsKeyDown(KEY_S) ? 1.0 : 0.0);
+                jumpPending = jumpPending || IsKeyPressed(KEY_SPACE);
+            } else {
+                jumpPending = false;
+            }
             while (accumulator >= fixedStep) {
                 input.jump = jumpPending;
                 (void)blockyard::game::stepPlayer(player, world, input, fixedStep);
@@ -334,10 +455,12 @@ int main(int argc, char** argv) {
                 remoteList.push_back(remote);
             }
 
+            const std::vector<blockyard::ChatMessageLine> chatList(chatHistory.begin(), chatHistory.end());
             if (network.state() == blockyard::network::ConnectionState::Connecting) {
                 networkStatus = "Connecting";
             }
-            renderer.draw(map, player, frameTime, remoteList, networkStatus);
+            renderer.draw(map, player, frameTime, remoteList, networkStatus,
+                          chatList, chatAvailable, chatInputActive, chatDraft);
         }
     } catch (const std::exception& error) {
         std::cerr << "Renderer error: " << error.what() << '\n';

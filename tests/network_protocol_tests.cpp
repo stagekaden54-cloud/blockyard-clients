@@ -40,6 +40,19 @@ int main() {
     const auto joined = parseServerMessage(R"({"type":"playerJoined","player":{"id":8}})");
     expect(joined.type == ServerMessageType::PlayerJoined, "playerJoined event is recognized");
 
+    const auto chatEvent = parseServerMessage(
+        R"({"type":"chat","from":"Builder","color":"#3696d2","text":"Hello room"})"
+    );
+    expect(chatEvent.type == ServerMessageType::Chat, "server chat broadcasts are recognized");
+    expect(chatEvent.payload.at("from") == "Builder", "chat sender is preserved");
+    expect(chatEvent.payload.at("text") == "Hello room", "chat text is preserved");
+
+    const auto systemChat = parseServerMessage(
+        R"({"type":"chat","system":true,"text":"Builder joined"})"
+    );
+    expect(systemChat.type == ServerMessageType::Chat, "system chat notices use the chat message type");
+    expect(systemChat.payload.at("system") == true, "system chat flag is preserved");
+
     const auto unknown = parseServerMessage(R"({"type":"future-type","value":1})");
     expect(unknown.type == ServerMessageType::Unknown, "unknown message types remain forward-compatible");
 
@@ -71,9 +84,12 @@ int main() {
     expectThrows([] {
         (void)makeChatMessage(std::string(kMaximumChatMessageBytes + 1, 'a'));
     }, "oversized chat messages are rejected");
+    expectThrows([] { (void)makeChatMessage("first line\nsecond line"); },
+                 "chat messages containing control characters are rejected");
 
     const auto chat = nlohmann::json::parse(makeChatMessage("Hello Blockyard"));
-    expect(chat.at("type") == "chat" && chat.at("text") == "Hello Blockyard", "chat message matches backend format");
+    expect(chat.at("type") == "chat" && chat.at("text") == "Hello Blockyard",
+           "chat message matches backend format");
 
     if (failures != 0) {
         std::cerr << failures << " networking protocol test(s) failed.\n";
