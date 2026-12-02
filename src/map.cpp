@@ -45,7 +45,7 @@ using Json = nlohmann::json;
     return true;
 }
 
-[[nodiscard]] bool validServerBlock(const Json& source, int& x, int& y, int& z, std::string& color) {
+[[nodiscard]] bool validGridCoordinates(const Json& source, int& x, int& y, int& z) {
     if (!source.is_object() || !source.contains("x") || !source.contains("y") ||
         !source.contains("z") || !source.at("x").is_number_integer() ||
         !source.at("y").is_number_integer() || !source.at("z").is_number_integer()) return false;
@@ -58,11 +58,15 @@ using Json = nlohmann::json;
     x = static_cast<int>(rawX);
     y = static_cast<int>(rawY);
     z = static_cast<int>(rawZ);
-    if (!source.contains("color") || !source.at("color").is_string()) return false;
+    return true;
+}
+
+[[nodiscard]] bool validServerBlock(const Json& source, int& x, int& y, int& z, std::string& color) {
+    if (!validGridCoordinates(source, x, y, z) ||
+        !source.contains("color") || !source.at("color").is_string()) return false;
     color = source.at("color").get<std::string>();
     return isHexColor(color) || color == "spawn" || color == "kill" || color == "checkpoint";
 }
-
 [[nodiscard]] MapPart makeServerPart(int x, int y, int z, const std::string& color) {
     MapPart part;
     part.kind = color == "spawn" ? "spawn" : color == "kill" ? "lava" :
@@ -215,23 +219,17 @@ bool applyServerBlockEvent(BlockyardMap& map, const nlohmann::json& message) {
         return applyOneServerBlock(map, x, y, z, color);
     }
     if (type == "blockRemoved") {
-        if (!message.contains("x") || !message.contains("y") || !message.contains("z") ||
-            !message.at("x").is_number_integer() || !message.at("y").is_number_integer() ||
-            !message.at("z").is_number_integer()) return false;
-        return applyOneServerBlock(map, message.at("x").get<int>(), message.at("y").get<int>(),
-                                   message.at("z").get<int>(), std::nullopt);
+        int x = 0, y = 0, z = 0;
+        if (!validGridCoordinates(message, x, y, z)) return false;
+        return applyOneServerBlock(map, x, y, z, std::nullopt);
     }
     if (type == "blocks") {
         if (!message.contains("changes") || !message.at("changes").is_array() ||
             message.at("changes").size() > 4096) return false;
         BlockyardMap next = map;
         for (const Json& change : message.at("changes")) {
-            if (!change.is_object() || !change.contains("x") || !change.contains("y") ||
-                !change.contains("z") || !change.at("x").is_number_integer() ||
-                !change.at("y").is_number_integer() || !change.at("z").is_number_integer()) return false;
-            const int x = change.at("x").get<int>();
-            const int y = change.at("y").get<int>();
-            const int z = change.at("z").get<int>();
+            int x = 0, y = 0, z = 0;
+            if (!validGridCoordinates(change, x, y, z)) return false;
             if (!change.contains("b")) return false;
             if (change.at("b").is_null()) {
                 if (!applyOneServerBlock(next, x, y, z, std::nullopt)) return false;
