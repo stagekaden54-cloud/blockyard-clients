@@ -71,8 +71,8 @@ using Json = nlohmann::json;
     MapPart part;
     part.kind = color == "spawn" ? "spawn" : color == "kill" ? "lava" :
                 color == "checkpoint" ? "checkpoint" : "block";
-    part.color = color == "spawn" ? "#2ecc71" : color == "kill" ? "#e74c3c" :
-                 color == "checkpoint" ? "#3498db" : color;
+    part.color = color == "spawn" ? "#cfe3ff" : color == "kill" ? "#ff3030" :
+                 color == "checkpoint" ? "#3dff8a" : color;
     part.shape = "box";
     part.x = static_cast<float>(x) + 0.5F;
     part.y = static_cast<float>(y) + 0.5F;
