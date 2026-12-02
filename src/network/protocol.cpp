@@ -33,7 +33,7 @@ ServerMessage parseServerMessage(std::string_view text) {
         throw ProtocolError("Server sent an empty message.");
     }
     if (text.size() > kMaximumServerMessageBytes) {
-        throw ProtocolError("Server message exceeds the 64 KiB limit.");
+        throw ProtocolError("Server message exceeds the 2 MiB limit.");
     }
 
     nlohmann::json payload;
