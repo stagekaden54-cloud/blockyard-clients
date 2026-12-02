@@ -25,13 +25,14 @@ historical project file is not the modern build system.
 - Server world snapshot loading, baseplate/spawn synchronization, and live
   block placement/removal/batch edit updates with collision-world rebuilds.
 - Native player physics and avatar scale aligned with the browser world units.
-- Remote player placeholders and connection status display.
+- Remote player placeholders with smoothed movement and connection status display.
+- Native multiplayer room chat with Enter-to-type, bounded message input, and player/system message history.
 
 ### Still to implement
 
-- Interpolate remote-player movement and reconcile local state.
+- Reconcile local movement against server-authoritative state.
 - Private Studio draft joining and creator-key handling.
-- Native chat UI and polished disconnect/rejoin UX.
+- Polished disconnect/rejoin UX.
 - Wedge/ramp mesh rendering (currently shown as a box placeholder).
 - Packaged tester release and live end-to-end multiplayer verification.
 

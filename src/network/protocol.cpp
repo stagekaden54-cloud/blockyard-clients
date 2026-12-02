@@ -93,6 +93,11 @@ std::string makeChatMessage(std::string_view text) {
     if (text.empty() || text.size() > kMaximumChatMessageBytes) {
         throw ProtocolError("Chat message must contain between 1 and 200 bytes.");
     }
+    for (const unsigned char character : text) {
+        if (character < 0x20 || character == 0x7f) {
+            throw ProtocolError("Chat messages must be a single line without control characters.");
+        }
+    }
     const nlohmann::json payload{{"type", "chat"}, {"text", text}};
     return payload.dump();
 }

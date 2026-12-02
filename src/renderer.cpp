@@ -63,6 +63,82 @@ void drawRemoteAvatar(const Model& cube, const RemotePlayer& player) {
                 Vector3{0.45F, 0.45F, 0.45F}, Color{235, 190, 137, 255});
 }
 
+[[nodiscard]] std::string truncateChatLine(std::string value, std::size_t maximumBytes) {
+    if (value.size() <= maximumBytes) return value;
+    std::size_t end = maximumBytes - 3;
+    while (end > 0) {
+        std::size_t start = end - 1;
+        while (start > 0 &&
+               (static_cast<unsigned char>(value[start]) & 0xc0) == 0x80) {
+            --start;
+        }
+        const unsigned char lead = static_cast<unsigned char>(value[start]);
+        const std::size_t sequenceLength = lead < 0x80 ? 1 :
+            ((lead & 0xe0) == 0xc0 ? 2 :
+             ((lead & 0xf0) == 0xe0 ? 3 :
+              ((lead & 0xf8) == 0xf0 ? 4 : 1)));
+        if (start + sequenceLength <= end) break;
+        end = start;
+    }
+    value.resize(end);
+    value += "...";
+    return value;
+}
+
+void drawChatPanel(
+    const std::vector<ChatMessageLine>& messages,
+    bool chatAvailable,
+    bool inputActive,
+    const std::string& draft
+) {
+    constexpr int panelX = 16;
+    constexpr int panelY = 126;
+    constexpr int panelWidth = 448;
+    constexpr int panelHeight = 226;
+    constexpr int fontSize = 16;
+    constexpr std::size_t visibleMessages = 7;
+
+    DrawRectangle(panelX, panelY, panelWidth, panelHeight, Fade(Color{20, 28, 40, 255}, 0.84F));
+    DrawRectangleLinesEx(
+        Rectangle{static_cast<float>(panelX), static_cast<float>(panelY),
+                  static_cast<float>(panelWidth), static_cast<float>(panelHeight)},
+        1.0F,
+        Fade(WHITE, 0.45F)
+    );
+    DrawText("ROOM CHAT", panelX + 12, panelY + 10, 17, RAYWHITE);
+    DrawLine(panelX + 12, panelY + 34, panelX + panelWidth - 12, panelY + 34, Fade(WHITE, 0.25F));
+
+    const std::size_t firstMessage = messages.size() > visibleMessages
+        ? messages.size() - visibleMessages : 0;
+    int rowY = panelY + 43;
+    for (std::size_t index = firstMessage; index < messages.size(); ++index) {
+        const ChatMessageLine& message = messages[index];
+        std::string line = message.system
+            ? "* " + message.text
+            : message.sender + ": " + message.text;
+        line = truncateChatLine(std::move(line), 51);
+        DrawText(line.c_str(), panelX + 12, rowY, fontSize,
+                 message.system ? SKYBLUE : RAYWHITE);
+        rowY += 20;
+    }
+
+    DrawLine(panelX + 12, panelY + panelHeight - 38,
+             panelX + panelWidth - 12, panelY + panelHeight - 38,
+             Fade(WHITE, 0.25F));
+
+    std::string prompt;
+    if (inputActive) {
+        prompt = "> " + draft + "_";
+        prompt = truncateChatLine(std::move(prompt), 51);
+    } else if (chatAvailable) {
+        prompt = "Press ENTER to chat";
+    } else {
+        prompt = "Chat is available in a connected room";
+    }
+    DrawText(prompt.c_str(), panelX + 12, panelY + panelHeight - 28, fontSize,
+             inputActive ? YELLOW : LIGHTGRAY);
+}
+
 } // namespace
 
 Renderer::Renderer() {
@@ -85,7 +161,11 @@ void Renderer::draw(
     const game::Player& player,
     float deltaSeconds,
     const std::vector<RemotePlayer>& remotePlayers,
-    const std::string& networkStatus
+    const std::string& networkStatus,
+    const std::vector<ChatMessageLine>& chatMessages,
+    bool chatAvailable,
+    bool chatInputActive,
+    const std::string& chatDraft
 ) {
     cameraDistance_ = std::clamp(cameraDistance_ - GetMouseWheelMove() * 2.0F, 10.0F, 36.0F);
 
@@ -180,6 +260,7 @@ void Renderer::draw(
     DrawText(TextFormat("Network: %s   Remote players: %i",
                         networkStatus.c_str(), static_cast<int>(remotePlayers.size())),
              16, 90, 18, DARKGRAY);
+    drawChatPanel(chatMessages, chatAvailable, chatInputActive, chatDraft);
     EndDrawing();
 }
 
