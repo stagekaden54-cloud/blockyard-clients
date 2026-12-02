@@ -6,6 +6,7 @@
 #include <cctype>
 #include <cmath>
 #include <string>
+#include <vector>
 
 namespace blockyard {
 namespace {
@@ -88,6 +89,49 @@ void Renderer::draw(
 ) {
     cameraDistance_ = std::clamp(cameraDistance_ - GetMouseWheelMove() * 2.0F, 10.0F, 36.0F);
 
+    // Smooth remote snapshots at render frequency rather than displaying each
+    // 15-20 Hz network update as an immediate position jump.
+    const double blend = 1.0 - std::exp(-12.0 * static_cast<double>(std::clamp(deltaSeconds, 0.0F, 0.1F)));
+    std::vector<RemotePlayer> interpolatedRemotePlayers;
+    interpolatedRemotePlayers.reserve(remotePlayers.size());
+    for (const RemotePlayer& target : remotePlayers) {
+        auto& visual = remotePlayerVisuals_[target.id];
+        if (!visual.initialized) {
+            visual.player = target;
+            visual.initialized = true;
+        } else {
+            const double dx = target.x - visual.player.x;
+            const double dy = target.y - visual.player.y;
+            const double dz = target.z - visual.player.z;
+            // Large discontinuities are usually a spawn/teleport, not movement.
+            if ((dx * dx + dy * dy + dz * dz) > 64.0) {
+                visual.player.x = target.x;
+                visual.player.y = target.y;
+                visual.player.z = target.z;
+                visual.player.rotationY = target.rotationY;
+            } else {
+                visual.player.x += dx * blend;
+                visual.player.y += dy * blend;
+                visual.player.z += dz * blend;
+                constexpr double twoPi = 6.28318530717958647692;
+                const double yawDelta = std::remainder(target.rotationY - visual.player.rotationY, twoPi);
+                visual.player.rotationY += yawDelta * blend;
+            }
+            visual.player.name = target.name;
+            visual.player.color = target.color;
+            visual.player.moving = target.moving;
+        }
+        interpolatedRemotePlayers.push_back(visual.player);
+    }
+
+    // Drop render state for players no longer present in the latest room snapshot.
+    for (auto it = remotePlayerVisuals_.begin(); it != remotePlayerVisuals_.end();) {
+        const bool present = std::any_of(remotePlayers.begin(), remotePlayers.end(),
+            [id = it->first](const RemotePlayer& player) { return player.id == id; });
+        if (!present) it = remotePlayerVisuals_.erase(it);
+        else ++it;
+    }
+
     const float yaw = static_cast<float>(player.yaw);
     const Vector3 target{
         static_cast<float>(player.x),
@@ -99,9 +143,9 @@ void Renderer::draw(
         static_cast<float>(player.y + 3.5),
         static_cast<float>(player.z) - std::cos(yaw) * cameraDistance_
     };
-    const float blend = std::clamp(deltaSeconds * 8.0F, 0.0F, 1.0F);
-    camera_.target = Vector3Lerp(camera_.target, target, blend);
-    camera_.position = Vector3Lerp(camera_.position, desiredPosition, blend);
+    const float cameraBlend = std::clamp(deltaSeconds * 8.0F, 0.0F, 1.0F);
+    camera_.target = Vector3Lerp(camera_.target, target, cameraBlend);
+    camera_.position = Vector3Lerp(camera_.position, desiredPosition, cameraBlend);
 
     BeginDrawing();
     ClearBackground(Color{158, 204, 235, 255});
@@ -121,7 +165,7 @@ void Renderer::draw(
         DrawModelEx(model, position, axis, part.rotationDegrees, scale, tint);
     }
 
-    for (const RemotePlayer& remote : remotePlayers) drawRemoteAvatar(cube_, remote);
+    for (const RemotePlayer& remote : interpolatedRemotePlayers) drawRemoteAvatar(cube_, remote);
     drawAvatar(cube_, player);
     EndMode3D();
 
