@@ -1,6 +1,27 @@
 # Blockyard Clients
 
-Native client development for Blockyard.
+Native client development for Blockyard, with a shared C++20 gameplay and
+multiplayer runtime and platform-specific application shells.
+
+## Shared runtime
+
+The platform-independent runtime owns:
+
+- Blockyard map loading and server-world synchronization.
+- Player physics, collision, checkpoints, respawning, and gameplay state.
+- Room membership, remote-player snapshots, and movement reconciliation.
+- Chat history and message sanitization.
+- Fixed-step simulation and the shared input contract.
+
+Platform applications translate their native input into
+`blockyard::InputState`, provide a `blockyard::network::Transport` adapter,
+and render the resulting session state. The shared runtime does not depend on
+raylib, Win32, Android SDK classes, or IXWebSocket.
+
+The Windows client currently supplies the first renderer and transport
+adapters. Android is the next platform target; the Android application,
+touch controls, Android networking adapter, and APK packaging are not part of
+the current A1 shared-runtime extraction.
 
 ## Windows client
 
@@ -31,15 +52,16 @@ historical project file is not the modern build system.
 
 ### Still to implement
 
-- Reconcile local movement against server-authoritative state.
 - Private Studio draft joining and creator-key handling.
 - Manual reconnect controls and configurable retry settings.
 - Wedge/ramp mesh rendering (currently shown as a box placeholder).
 - Packaged tester release and live end-to-end multiplayer verification.
+- Android application, touch controls, and Android package validation.
 
-The current networking milestone connects to the real backend protocol, but it
-does not yet make the native client feature-complete or anti-cheat protected.
-The server currently accepts client-reported movement positions. See
+The native networking layer connects to the real backend protocol, but it does
+not yet make the Windows client feature-complete or anti-cheat protected.
+Movement is server-validated, but the server does not yet simulate all
+character movement from input commands. See
 [the networking milestone](docs/WEBSOCKET_MULTIPLAYER.md), the
 [renderer/map-loading milestone](docs/RENDERER_AND_MAP_LOADING.md), and the
 [migration plan](docs/PORTING_PLAN.md).
