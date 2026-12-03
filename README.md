@@ -18,59 +18,51 @@ Platform applications translate their native input into
 and render the resulting session state. The shared runtime does not depend on
 raylib, Win32, Android SDK classes, or IXWebSocket.
 
-The Windows client currently supplies the first renderer and transport
-adapters. Android is the next platform target; the Android application,
-touch controls, Android networking adapter, and APK packaging are not part of
-the current A1 shared-runtime extraction.
-
 ## Windows client
 
-The Windows client is a native C++20 application using CMake and Visual Studio
-2022 x64. The legacy 2016 Windows client is a selective porting reference; its
-historical project file is not the modern build system.
+The Windows client is a native C++20 application using raylib 5.5, CMake, and
+Visual Studio 2022 x64. The legacy 2016 Windows client is a selective porting
+reference; its historical project file is not the modern build system.
 
-### Implemented
+Implemented Windows capabilities include map loading/rendering, local
+movement and collision, checkpoints and gameplay blocks, WebSocket room
+joining, remote-player synchronization, chat, and automatic connection
+recovery. See [the networking milestone](docs/WEBSOCKET_MULTIPLAYER.md) and
+[the renderer/map-loading milestone](docs/RENDERER_AND_MAP_LOADING.md).
 
-- Native Windows application using raylib 5.5.
-- CMake-based dependency and build configuration.
-- Blockyard v1 JSON map loader with input validation.
-- Native 3D map rendering for boxes and cylinders.
-- Local player avatar, third-person follow camera, WASD movement and jumping.
-- Portable C++ collision and gameplay simulation.
-- Local coins, checkpoints, jump pads, teleport pads, finish blocks and respawn.
-- Starter map and FPS/player diagnostics.
-- Native WebSocket transport using IXWebSocket 11.4.6.
-- Protocol messages aligned with the existing Blockyard server contract.
-- Public-room join, periodic local player-state updates, and remote-player
-  snapshot handling.
-- Server world snapshot loading, baseplate/spawn synchronization, and live
-  block placement/removal/batch edit updates with collision-world rebuilds.
-- Native player physics and avatar scale aligned with the browser world units.
-- Remote player placeholders with smoothed movement and connection status display.
-- Native multiplayer room chat with Enter-to-type, bounded message input, and player/system message history.
-- Automatic WebSocket recovery with capped exponential backoff, same-room rejoin, and fresh world/roster snapshots.
+## Android client
 
-### Still to implement
+The Android project lives in `android/` and uses Kotlin for the application
+shell with the Android NDK/CMake to build and load the shared C++ runtime.
 
-- Private Studio draft joining and creator-key handling.
-- Manual reconnect controls and configurable retry settings.
-- Wedge/ramp mesh rendering (currently shown as a box placeholder).
-- Packaged tester release and live end-to-end multiplayer verification.
-- Android application, touch controls, and Android package validation.
+### Foundation status
 
-The native networking layer connects to the real backend protocol, but it does
-not yet make the Windows client feature-complete or anti-cheat protected.
-Movement is server-validated, but the server does not yet simulate all
-character movement from input commands. See
-[the networking milestone](docs/WEBSOCKET_MULTIPLAYER.md), the
-[renderer/map-loading milestone](docs/RENDERER_AND_MAP_LOADING.md), and the
-[migration plan](docs/PORTING_PLAN.md).
+- Gradle Android application module and manifest.
+- Kotlin `MainActivity` with a native-library loading smoke test.
+- JNI bridge linked to `blockyard-runtime`.
+- Android CMake configuration that excludes desktop IXWebSocket/OpenSSL and
+  raylib dependencies.
+- CI workflow that builds the Android debug APK for ARM64 and x86-64.
 
-### Connecting to a room
+This foundation does not yet include Android rendering, touch controls,
+Android WebSocket networking, account/session UI, or a release-signed APK.
+Those are separate milestones. The current Android screen is intentionally a
+runtime-integration diagnostic, not the finished game interface.
 
-```powershell
-blockyard-windows.exe --endpoint "wss://your-host/ws?world=starter-yard" --name "Builder"
+### Build locally
+
+Requirements: Android Studio or Android SDK, JDK 17, Gradle 8.9, Android NDK
+27.2.12479018, and CMake 3.31.6.
+
+From the repository root:
+
+```bash
+cd android
+gradle --no-daemon :app:assembleDebug
 ```
 
-Without `--endpoint`, the client runs offline. Local `ws://` endpoints require
-the explicit `--allow-insecure-localhost` option.
+The debug APK is generated under
+`android/app/build/outputs/apk/debug/app-debug.apk`.
+
+See [the Android foundation notes](docs/ANDROID_CLIENT.md) for the platform
+boundary and next milestones.
