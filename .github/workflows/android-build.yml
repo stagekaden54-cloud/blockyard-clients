@@ -3,7 +3,7 @@ name: Android client build
 on:
   push:
     branches:
-      - android-app-foundation-a2
+      - android-websocket-transport-a3
   pull_request:
     branches:
       - main
@@ -42,9 +42,9 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build Android debug APK
+      - name: Run Android unit tests and build debug APK
         working-directory: android
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
