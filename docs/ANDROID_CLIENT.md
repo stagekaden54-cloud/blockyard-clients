@@ -1,44 +1,53 @@
-# Android Client Foundation
+# Android Client
 
-## A2 scope
+## A2 — application and shared-runtime foundation
 
-A2 creates the native Android application shell and proves that a Kotlin
-Activity can load a JNI shared library built from the same C++ runtime used by
-the Windows client.
+The Kotlin application shell and JNI bridge load the same platform-independent
+C++20 runtime used by the Windows client. Android builds use the NDK/CMake and
+exclude desktop IXWebSocket/OpenSSL and raylib dependencies.
 
-The application module is under `android/app`. Kotlin owns Android activity
-lifecycle and presentation of the current diagnostic status. The JNI bridge
-lives in `android/app/src/main/cpp/jni_bridge.cpp` and links
-`blockyard-runtime`.
+## A3 — Android WebSocket networking
 
-## Build architecture
+The Android application uses OkHttp 4.12.0 for WebSocket connections. The
+Kotlin adapter owns the Android socket lifecycle, bounded event queue, TLS
+connection, and reconnection scheduling. The JNI bridge implements the shared
+`blockyard::network::Transport` contract and forwards protocol messages to
+the existing `GameSession`.
 
-- Gradle 8.9 orchestrates the Android application build.
-- Android Gradle Plugin 8.7.3 configures SDK and NDK integration.
-- JDK 17 is used by Gradle.
-- Android NDK 27.2.12479018 and CMake 3.31.6 compile the native code.
-- Initial ABIs are `arm64-v8a` (physical Android devices) and `x86_64`
-  (emulators).
-- The root CMake project builds the platform-independent game, map, protocol,
-  and session targets, then links them into `libblockyard-android-core.so`.
-- Desktop IXWebSocket/OpenSSL and raylib targets are excluded from Android.
+### Connection contract
 
-The JNI smoke test creates a temporary offline transport and a
-`GameSession`, advances one neutral simulation frame, and reports runtime
-version, starter-map part count, and session status to the Activity. This
-verifies more than library loading: it exercises construction and one update
-of the shared session.
+- Production endpoints must use `wss://host/ws?world=<worldId>`.
+- The endpoint must have a host, no embedded credentials, no fragment, and a
+  non-empty `world` query parameter.
+- Plain `ws://` is rejected; no insecure cleartext fallback is provided.
+- OkHttp performs TLS certificate and hostname validation using platform
+  trust configuration.
+- WebSocket ping frames are sent every 20 seconds.
+- Text messages are limited to 2 MiB; binary messages are rejected.
+- The Kotlin-to-native event queue is bounded to 256 entries.
+- Unexpected connection loss retries after 1, 2, 4, 8, then 15 seconds,
+  remaining capped at 15 seconds.
+- Application close codes 4000–4999 are terminal and are not retried.
+- A successful reconnect causes the shared GameSession to send the same
+  display-name join message and replace room state from the next welcome
+  snapshot.
 
-## Current boundaries
+### Android screen
 
-A2 does not implement a renderer, touch controls, Android networking, or
-multiplayer room joining. The offline transport is a test adapter only and
-must not be mistaken for a production network implementation.
+The current screen is a networking diagnostic shell. It accepts a secure
+WebSocket endpoint and display name, exposes Connect/Disconnect, advances the
+shared session update loop, and displays connection state, room membership,
+and remote-player count. It is not yet the game renderer.
 
-## Next milestones
+The default endpoint points to the current Blockyard hosted backend. If the
+backend deployment changes, enter its current WebSocket endpoint manually.
 
-- A3: Android WebSocket transport implementing `network::Transport`.
-- A4: touch joystick, jump/action controls, and UI input focus handling.
-- A5: Android rendering integration using the shared map and player state.
-- A6: APK packaging, device compatibility testing, performance profiling,
-  and release signing.
+### Validation and remaining work
+
+Android unit tests cover endpoint policy, terminal close codes, and retry
+backoff. GitHub Actions builds the debug APK for ARM64 and x86-64 and runs the
+Android unit tests. The Windows client and portable C++ test workflows remain
+unchanged.
+
+A3 does not include rendering, touch controls, authentication, private Studio
+creator keys, or release signing. Those remain separate milestones.
