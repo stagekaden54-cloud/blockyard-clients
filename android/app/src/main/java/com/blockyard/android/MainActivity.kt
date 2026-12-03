@@ -5,17 +5,26 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.nio.charset.StandardCharsets
 
 class MainActivity : Activity() {
     private external fun nativeCreate(transport: AndroidWebSocketTransport, playerName: String): Long
     private external fun nativeConnect(handle: Long, endpoint: String): Boolean
-    private external fun nativeTick(handle: Long, deltaSeconds: Double)
+    private external fun nativeTick(
+        handle: Long,
+        deltaSeconds: Double,
+        directionX: Double,
+        directionZ: Double,
+        jumpPressed: Boolean
+    )
     private external fun nativeStatus(handle: Long): ByteArray
     private external fun nativeDisconnect(handle: Long)
     private external fun nativeDestroy(handle: Long)
@@ -26,8 +35,11 @@ class MainActivity : Activity() {
     private lateinit var nameInput: EditText
     private lateinit var statusText: TextView
     private lateinit var connectButton: Button
+    private lateinit var joystick: JoystickView
     private var nativeHandle = 0L
     private var lastTickNanos = 0L
+    private var lastStatusNanos = 0L
+    private var jumpPending = false
 
     private val updateLoop = object : Runnable {
         override fun run() {
@@ -36,16 +48,28 @@ class MainActivity : Activity() {
                 val delta = if (lastTickNanos == 0L) 1.0 / 60.0
                     else (now - lastTickNanos).toDouble() / 1_000_000_000.0
                 lastTickNanos = now
-                nativeTick(nativeHandle, delta.coerceAtMost(0.1))
-                statusText.text = String(nativeStatus(nativeHandle), StandardCharsets.UTF_8)
-                val state = transport.connectionState()
-                connectButton.text = if (
-                    state == AndroidWebSocketTransport.STATE_CONNECTED ||
-                    state == AndroidWebSocketTransport.STATE_CONNECTING ||
-                    state == AndroidWebSocketTransport.STATE_RECONNECTING
-                ) "Disconnect" else "Connect"
+                val movement = joystick.inputVector()
+                nativeTick(
+                    nativeHandle,
+                    delta.coerceIn(0.0, 0.1),
+                    movement.directionX,
+                    movement.directionZ,
+                    jumpPending
+                )
+                jumpPending = false
+
+                if (now - lastStatusNanos >= STATUS_INTERVAL_NANOS) {
+                    statusText.text = String(nativeStatus(nativeHandle), StandardCharsets.UTF_8)
+                    lastStatusNanos = now
+                    val state = transport.connectionState()
+                    connectButton.text = if (
+                        state == AndroidWebSocketTransport.STATE_CONNECTED ||
+                        state == AndroidWebSocketTransport.STATE_CONNECTING ||
+                        state == AndroidWebSocketTransport.STATE_RECONNECTING
+                    ) "Disconnect" else "Connect"
+                }
             }
-            handler.postDelayed(this, 250L)
+            handler.postDelayed(this, FRAME_INTERVAL_MS)
         }
     }
 
@@ -74,6 +98,15 @@ class MainActivity : Activity() {
             setSingleLine(true)
             setText("Android")
         }
+        statusText = TextView(this).apply {
+            textSize = 14f
+            gravity = Gravity.CENTER
+            text = if (nativeHandle == 0L) {
+                "Native runtime could not be initialized."
+            } else {
+                "Native runtime ready. Connect to a room to begin."
+            }
+        }
         connectButton = Button(this).apply {
             text = "Connect"
             setOnClickListener {
@@ -89,31 +122,73 @@ class MainActivity : Activity() {
                         statusText.text = "Display name must be 1–16 ASCII letters, numbers, spaces, _ or -."
                         return@setOnClickListener
                     }
-                    nativeDestroy(nativeHandle)
+                    if (nativeHandle != 0L) nativeDestroy(nativeHandle)
                     nativeHandle = nativeCreate(transport, name)
-                    val started = nativeConnect(nativeHandle, endpointInput.text.toString().trim())
-                    if (!started) statusText.text = "Invalid secure endpoint or connection already active."
+                    val started = nativeHandle != 0L &&
+                        nativeConnect(nativeHandle, endpointInput.text.toString().trim())
+                    if (!started) statusText.text = "Invalid secure endpoint or connection could not start."
                 }
             }
         }
-        statusText = TextView(this).apply {
-            textSize = 14f
-            gravity = Gravity.CENTER
-            text = "Native runtime ready. Enter a secure WebSocket endpoint to join a room."
-        }
 
-        val content = LinearLayout(this).apply {
+        val fields = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(24, 24, 24, 24)
-            addView(title)
-            addView(subtitle)
+            addView(title, matchWidth())
+            addView(subtitle, matchWidth())
             addView(endpointInput, matchWidth())
             addView(nameInput, matchWidth())
             addView(connectButton, matchWidth())
             addView(statusText, matchWidth())
         }
-        setContentView(content)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(fields)
+        }
+
+        joystick = JoystickView(this).apply {
+            contentDescription = "Movement joystick. Drag in a direction to move."
+            layoutParams = LinearLayout.LayoutParams(dp(164), dp(164))
+        }
+        val jumpButton = Button(this).apply {
+            text = "JUMP"
+            textSize = 18f
+            contentDescription = "Jump"
+            layoutParams = LinearLayout.LayoutParams(dp(112), dp(112))
+            setOnClickListener { jumpPending = true }
+            setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    jumpPending = true
+                    performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                    true
+                } else {
+                    event.actionMasked == MotionEvent.ACTION_UP ||
+                        event.actionMasked == MotionEvent.ACTION_CANCEL
+                }
+            }
+        }
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            weightSum = 1f
+            addView(joystick)
+            addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(jumpButton)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            addView(scroll, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            ))
+            addView(controls, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+        }
+        setContentView(root)
         lastTickNanos = System.nanoTime()
         handler.post(updateLoop)
     }
@@ -130,8 +205,12 @@ class MainActivity : Activity() {
     private fun matchWidth(): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     companion object {
         private val NAME_PATTERN = Regex("[A-Za-z0-9 _-]{1,16}")
+        private const val FRAME_INTERVAL_MS = 16L
+        private const val STATUS_INTERVAL_NANOS = 250_000_000L
 
         init {
             System.loadLibrary("blockyard-android-core")

@@ -289,10 +289,17 @@ Java_com_blockyard_android_MainActivity_nativeConnect(
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_blockyard_android_MainActivity_nativeTick(
-    JNIEnv*, jobject, jlong handle, jdouble deltaSeconds
+    JNIEnv*, jobject, jlong handle, jdouble deltaSeconds,
+    jdouble directionX, jdouble directionZ, jboolean jumpPressed
 ) {
     if (auto* native = fromHandle(handle)) {
-        native->session.update(deltaSeconds, blockyard::InputState{});
+        const blockyard::InputState input{
+            .directionX = directionX,
+            .directionZ = directionZ,
+            .jumpPressed = jumpPressed == JNI_TRUE,
+            .gameplayEnabled = true
+        };
+        native->session.update(deltaSeconds, input);
     }
 }
 
