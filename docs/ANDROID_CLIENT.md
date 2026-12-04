@@ -34,10 +34,10 @@ the existing `GameSession`.
 
 ## A4 — Android touch controls
 
-The Android screen now includes a virtual joystick and a dedicated jump
-button. Joystick displacement is converted into the shared `InputState`
-direction axes, with radial normalization so diagonal movement does not exceed
-the normal movement magnitude. Upward screen movement maps to forward movement.
+The Android screen includes a virtual joystick and a dedicated jump button.
+Joystick displacement is converted into the shared `InputState` direction
+axes, with radial normalization so diagonal movement does not exceed the
+normal movement magnitude. Upward screen movement maps to forward movement.
 The jump button queues a one-frame jump press for the shared fixed-step
 simulation.
 
@@ -48,21 +48,22 @@ pointer tracking and resets when its active pointer is released or cancelled.
 The layout keeps the controls in a separate bottom row and applies system
 window insets for screen-safe spacing.
 
-### Android screen
+## A5.1 — Android OpenGL ES rendering foundation
 
-The current screen is still a networking and input diagnostic shell. It
-accepts a secure WebSocket endpoint and display name, exposes
-Connect/Disconnect, advances the shared session, and displays connection
-state, room membership, and remote-player count. The native player simulation
-now receives touch input, but there is not yet a 3D Android renderer to show
-the world or avatar. Rendering is the next A5 milestone.
+The Android app now owns a dedicated `GLSurfaceView` using OpenGL ES 2.0.
+The renderer establishes the EGL context, viewport, depth buffer, sky-colored
+clear frame, and continuous render loop. Surface pause/resume follows the
+Activity lifecycle, and the gameplay/session tick is paused while the Activity
+is backgrounded.
+
+The existing Windows raylib renderer remains unchanged and is not linked into
+the Android APK. This step is intentionally a graphics foundation: map
+geometry, the local avatar, third-person camera, and remote players are the
+next A5 rendering increments.
 
 ### Validation and remaining work
 
-Android unit tests cover endpoint policy, terminal close codes, reconnect
-backoff, and joystick input normalization. GitHub Actions builds the debug APK
-for ARM64 and x86-64 and runs the Android unit tests. The Windows client and
-portable C++ test workflows remain unchanged.
-
-Authentication, private Studio creator keys, release signing, and Android
-3D rendering remain separate milestones.
+GitHub Actions builds the debug APK for ARM64 and x86-64 and runs Android
+unit tests. A real-device visual and lifecycle test is still required. Android
+release signing, authentication, and production distribution remain separate
+milestones.
