@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var connectButton: Button
     private lateinit var joystick: JoystickView
+    private lateinit var rendererView: BlockyardRendererView
     private var nativeHandle = 0L
     private var lastTickNanos = 0L
     private var lastStatusNanos = 0L
@@ -77,6 +78,11 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         transport = AndroidWebSocketTransport()
         nativeHandle = nativeCreate(transport, "Android")
+
+        rendererView = BlockyardRendererView(this).apply {
+            contentDescription = "Blockyard 3D rendering surface"
+            minimumHeight = dp(180)
+        }
 
         val title = TextView(this).apply {
             text = "BLOCKYARD"
@@ -181,6 +187,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
             setPadding(dp(12), dp(8), dp(12), dp(8))
+            addView(rendererView, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.25f
+            ))
             addView(scroll, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
             ))
@@ -190,7 +199,19 @@ class MainActivity : Activity() {
         }
         setContentView(root)
         lastTickNanos = System.nanoTime()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::rendererView.isInitialized) rendererView.onResume()
+        handler.removeCallbacks(updateLoop)
         handler.post(updateLoop)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(updateLoop)
+        if (::rendererView.isInitialized) rendererView.onPause()
+        super.onPause()
     }
 
     override fun onDestroy() {
