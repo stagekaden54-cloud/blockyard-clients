@@ -7,6 +7,7 @@
 #include <jni.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -245,6 +246,18 @@ struct NativeSession final {
     return reinterpret_cast<NativeSession*>(static_cast<std::uintptr_t>(handle));
 }
 
+[[nodiscard]] std::array<float, 3> colorFromHex(const std::string& value) {
+    if (value.size() != 7 || value.front() != '#') return {0.35F, 0.56F, 0.31F};
+    const auto channel = [&](std::size_t offset) {
+        try {
+            return static_cast<float>(std::stoul(value.substr(offset, 2), nullptr, 16)) / 255.0F;
+        } catch (...) {
+            return 0.35F;
+        }
+    };
+    return {channel(1), channel(3), channel(5)};
+}
+
 [[nodiscard]] jbyteArray toByteArray(JNIEnv* environment, const std::string& value) {
     auto result = environment->NewByteArray(static_cast<jsize>(value.size()));
     if (result != nullptr && !value.empty()) {
@@ -314,6 +327,54 @@ Java_com_blockyard_android_MainActivity_nativeStatus(
         "\nRoom: " + (native->session.joinedRoom() ? "joined" : "not joined") +
         "\nRemote players: " + std::to_string(remotes.size());
     return toByteArray(environment, status);
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_blockyard_android_MainActivity_nativeScene(
+    JNIEnv* environment, jobject, jlong handle
+) {
+    auto* native = fromHandle(handle);
+    if (native == nullptr) return environment->NewFloatArray(0);
+
+    constexpr std::size_t maximumRenderedParts = 2048;
+    constexpr std::size_t headerSize = 5;
+    constexpr std::size_t valuesPerPart = 11;
+    const auto& map = native->session.map();
+    const std::size_t count = std::min(map.parts.size(), maximumRenderedParts);
+    std::vector<jfloat> snapshot(headerSize + count * valuesPerPart, 0.0F);
+
+    snapshot[0] = map.baseplate ? 1.0F : 0.0F;
+    const auto ground = colorFromHex(map.baseColor);
+    snapshot[1] = ground[0];
+    snapshot[2] = ground[1];
+    snapshot[3] = ground[2];
+    snapshot[4] = static_cast<jfloat>(count);
+
+    for (std::size_t index = 0; index < count; ++index) {
+        const auto& part = map.parts[index];
+        const std::size_t offset = headerSize + index * valuesPerPart;
+        const auto color = colorFromHex(part.color);
+        snapshot[offset] = part.x;
+        snapshot[offset + 1] = part.y;
+        snapshot[offset + 2] = part.z;
+        snapshot[offset + 3] = part.width;
+        snapshot[offset + 4] = part.height;
+        snapshot[offset + 5] = part.depth;
+        snapshot[offset + 6] = part.rotationDegrees;
+        snapshot[offset + 7] = color[0];
+        snapshot[offset + 8] = color[1];
+        snapshot[offset + 9] = color[2];
+        snapshot[offset + 10] = part.shape == "wedge" ? 1.0F :
+                                 part.shape == "cyl" ? 2.0F : 0.0F;
+    }
+
+    jfloatArray result = environment->NewFloatArray(static_cast<jsize>(snapshot.size()));
+    if (result != nullptr && !snapshot.empty()) {
+        environment->SetFloatArrayRegion(
+            result, 0, static_cast<jsize>(snapshot.size()), snapshot.data()
+        );
+    }
+    return result;
 }
 
 extern "C" JNIEXPORT void JNICALL

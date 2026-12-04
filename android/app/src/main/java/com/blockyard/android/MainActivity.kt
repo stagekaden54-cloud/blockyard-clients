@@ -18,14 +18,9 @@ import java.nio.charset.StandardCharsets
 class MainActivity : Activity() {
     private external fun nativeCreate(transport: AndroidWebSocketTransport, playerName: String): Long
     private external fun nativeConnect(handle: Long, endpoint: String): Boolean
-    private external fun nativeTick(
-        handle: Long,
-        deltaSeconds: Double,
-        directionX: Double,
-        directionZ: Double,
-        jumpPressed: Boolean
-    )
+    private external fun nativeTick(handle: Long, deltaSeconds: Double, directionX: Double, directionZ: Double, jumpPressed: Boolean)
     private external fun nativeStatus(handle: Long): ByteArray
+    private external fun nativeScene(handle: Long): FloatArray
     private external fun nativeDisconnect(handle: Long)
     private external fun nativeDestroy(handle: Long)
 
@@ -46,21 +41,14 @@ class MainActivity : Activity() {
         override fun run() {
             if (nativeHandle != 0L) {
                 val now = System.nanoTime()
-                val delta = if (lastTickNanos == 0L) 1.0 / 60.0
-                    else (now - lastTickNanos).toDouble() / 1_000_000_000.0
+                val delta = if (lastTickNanos == 0L) 1.0 / 60.0 else (now - lastTickNanos).toDouble() / 1_000_000_000.0
                 lastTickNanos = now
                 val movement = joystick.inputVector()
-                nativeTick(
-                    nativeHandle,
-                    delta.coerceIn(0.0, 0.1),
-                    movement.directionX,
-                    movement.directionZ,
-                    jumpPending
-                )
+                nativeTick(nativeHandle, delta.coerceIn(0.0, 0.1), movement.directionX, movement.directionZ, jumpPending)
                 jumpPending = false
-
                 if (now - lastStatusNanos >= STATUS_INTERVAL_NANOS) {
                     statusText.text = String(nativeStatus(nativeHandle), StandardCharsets.UTF_8)
+                    rendererView.updateScene(nativeScene(nativeHandle))
                     lastStatusNanos = now
                     val state = transport.connectionState()
                     connectButton.text = if (
@@ -78,22 +66,12 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         transport = AndroidWebSocketTransport()
         nativeHandle = nativeCreate(transport, "Android")
-
         rendererView = BlockyardRendererView(this).apply {
-            contentDescription = "Blockyard 3D rendering surface"
+            contentDescription = "Blockyard 3D map"
             minimumHeight = dp(180)
         }
-
-        val title = TextView(this).apply {
-            text = "BLOCKYARD"
-            textSize = 28f
-            gravity = Gravity.CENTER
-        }
-        val subtitle = TextView(this).apply {
-            text = "Android multiplayer networking"
-            textSize = 16f
-            gravity = Gravity.CENTER
-        }
+        val title = TextView(this).apply { text = "BLOCKYARD"; textSize = 28f; gravity = Gravity.CENTER }
+        val subtitle = TextView(this).apply { text = "Android multiplayer networking"; textSize = 16f; gravity = Gravity.CENTER }
         endpointInput = EditText(this).apply {
             hint = "wss://your-host/ws?world=starter-yard"
             setSingleLine(true)
@@ -107,11 +85,8 @@ class MainActivity : Activity() {
         statusText = TextView(this).apply {
             textSize = 14f
             gravity = Gravity.CENTER
-            text = if (nativeHandle == 0L) {
-                "Native runtime could not be initialized."
-            } else {
-                "Native runtime ready. Connect to a room to begin."
-            }
+            text = if (nativeHandle == 0L) "Native runtime could not be initialized."
+                else "Native runtime ready. Connect to a room to begin."
         }
         connectButton = Button(this).apply {
             text = "Connect"
@@ -130,13 +105,11 @@ class MainActivity : Activity() {
                     }
                     if (nativeHandle != 0L) nativeDestroy(nativeHandle)
                     nativeHandle = nativeCreate(transport, name)
-                    val started = nativeHandle != 0L &&
-                        nativeConnect(nativeHandle, endpointInput.text.toString().trim())
+                    val started = nativeHandle != 0L && nativeConnect(nativeHandle, endpointInput.text.toString().trim())
                     if (!started) statusText.text = "Invalid secure endpoint or connection could not start."
                 }
             }
         }
-
         val fields = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -147,19 +120,13 @@ class MainActivity : Activity() {
             addView(connectButton, matchWidth())
             addView(statusText, matchWidth())
         }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            addView(fields)
-        }
-
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(fields) }
         joystick = JoystickView(this).apply {
             contentDescription = "Movement joystick. Drag in a direction to move."
             layoutParams = LinearLayout.LayoutParams(dp(164), dp(164))
         }
         val jumpButton = Button(this).apply {
-            text = "JUMP"
-            textSize = 18f
-            contentDescription = "Jump"
+            text = "JUMP"; textSize = 18f; contentDescription = "Jump"
             layoutParams = LinearLayout.LayoutParams(dp(112), dp(112))
             setOnClickListener { jumpPending = true }
             setOnTouchListener { _, event ->
@@ -167,10 +134,7 @@ class MainActivity : Activity() {
                     jumpPending = true
                     performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                     true
-                } else {
-                    event.actionMasked == MotionEvent.ACTION_UP ||
-                        event.actionMasked == MotionEvent.ACTION_CANCEL
-                }
+                } else event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL
             }
         }
         val controls = LinearLayout(this).apply {
@@ -182,20 +146,13 @@ class MainActivity : Activity() {
             addView(jumpButton)
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
-
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            addView(rendererView, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.25f
-            ))
-            addView(scroll, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-            ))
-            addView(controls, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ))
+            addView(rendererView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.25f))
+            addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(controls, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         setContentView(root)
         lastTickNanos = System.nanoTime()
@@ -232,9 +189,6 @@ class MainActivity : Activity() {
         private val NAME_PATTERN = Regex("[A-Za-z0-9 _-]{1,16}")
         private const val FRAME_INTERVAL_MS = 16L
         private const val STATUS_INTERVAL_NANOS = 250_000_000L
-
-        init {
-            System.loadLibrary("blockyard-android-core")
-        }
+        init { System.loadLibrary("blockyard-android-core") }
     }
 }
