@@ -300,7 +300,7 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
             val halfX = (kotlin.math.abs(cosine) * width + kotlin.math.abs(sine) * depth) * 0.5f
             val halfZ = (kotlin.math.abs(sine) * width + kotlin.math.abs(cosine) * depth) * 0.5f
             result.add(MapCollisionPart(
-                scene[offset], scene[offset + +1], scene[offset + 2],
+                scene[offset], scene[offset + 1], scene[offset + 2],
                 halfX, scene[offset + 4] * 0.5f, halfZ
             ))
         }
