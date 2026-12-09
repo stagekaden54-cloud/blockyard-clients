@@ -41,8 +41,6 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
     private var positionLocation = -1
     private var colorLocation = -1
     private var matrixLocation = -1
-    private val projection = FloatArray(16)
-    private val view = FloatArray(16)
     private val viewProjection = FloatArray(16)
 
     fun updateScene(snapshot: FloatArray) {
@@ -133,8 +131,12 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
         val ground = floatArrayOf(scene[1], scene[2], scene[3], 1f)
         val declaredCount = scene[4].toInt().coerceIn(0, MAX_RENDERED_PARTS)
         val count = minOf(declaredCount, (scene.size - HEADER_FLOATS) / PART_FLOATS)
-        val output = ArrayList<Float>((count + if (baseplate) 1 else 0) * CUBE_FLOATS)
-        if (baseplate) appendCube(output, 0f, -0.55f, 8f, 128f, 1f, 128f, 0f, ground)
+        val cubeCount = count + if (baseplate) 1 else 0
+        val data = FloatArray(cubeCount * CUBE_FLOATS)
+        var cursor = 0
+        if (baseplate) {
+            cursor = appendCube(data, cursor, 0f, -0.55f, 8f, 128f, 1f, 128f, 0f, ground)
+        }
         for (index in 0 until count) {
             val offset = HEADER_FLOATS + index * PART_FLOATS
             val color = floatArrayOf(
@@ -143,42 +145,54 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
                 scene[offset + 9].coerceIn(0f, 1f),
                 1f
             )
-            appendCube(
-                output,
+            cursor = appendCube(
+                data, cursor,
                 scene[offset], scene[offset + 1], scene[offset + 2],
                 scene[offset + 3], scene[offset + 4], scene[offset + 5],
                 scene[offset + 6], color
             )
         }
-        val data = FloatArray(output.size) { output[it] }
-        vertexBuffer = ByteBuffer.allocateDirect(data.size * Float.SIZE_BYTES)
-            .order(ByteOrder.nativeOrder()).asFloatBuffer()
-            .apply { put(data); position(0) }
-        vertexCount = data.size / FLOATS_PER_VERTEX
+
+        // Reuse the direct native-order buffer when the next map snapshot fits.
+        // This avoids boxing hundreds of thousands of Floats and allocating a
+        // fresh multi-megabyte direct buffer on every map refresh.
+        val buffer = vertexBuffer?.takeIf { it.capacity() >= data.size }
+            ?: ByteBuffer.allocateDirect(data.size * Float.SIZE_BYTES)
+                .order(ByteOrder.nativeOrder()).asFloatBuffer()
+        buffer.clear()
+        buffer.put(data)
+        buffer.flip()
+        vertexBuffer = buffer
+        vertexCount = cursor / FLOATS_PER_VERTEX
     }
 
     private fun appendCube(
-        out: MutableList<Float>,
+        out: FloatArray,
+        start: Int,
         x: Float, y: Float, z: Float,
         width: Float, height: Float, depth: Float,
         rotationDegrees: Float, color: FloatArray
-    ) {
+    ): Int {
         val hx = width * 0.5f
         val hy = height * 0.5f
         val hz = depth * 0.5f
-        val vertices = CUBE_VERTICES
         val radians = Math.toRadians(rotationDegrees.toDouble())
         val c = cos(radians).toFloat()
         val s = sin(radians).toFloat()
-        for (i in vertices.indices step 3) {
-            val lx = vertices[i] * hx
-            val ly = vertices[i + 1] * hy
-            val lz = vertices[i + 2] * hz
-            out.add(x + lx * c + lz * s)
-            out.add(y + ly)
-            out.add(z - lx * s + lz * c)
-            out.add(color[0]); out.add(color[1]); out.add(color[2]); out.add(color[3])
+        var cursor = start
+        for (i in CUBE_VERTICES.indices step 3) {
+            val lx = CUBE_VERTICES[i] * hx
+            val ly = CUBE_VERTICES[i + 1] * hy
+            val lz = CUBE_VERTICES[i + 2] * hz
+            out[cursor++] = x + lx * c + lz * s
+            out[cursor++] = y + ly
+            out[cursor++] = z - lx * s + lz * c
+            out[cursor++] = color[0]
+            out[cursor++] = color[1]
+            out[cursor++] = color[2]
+            out[cursor++] = color[3]
         }
+        return cursor
     }
 
     private fun compileShader(type: Int, source: String): Int {
