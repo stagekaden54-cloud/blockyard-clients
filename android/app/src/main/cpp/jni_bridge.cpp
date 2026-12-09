@@ -339,9 +339,16 @@ Java_com_blockyard_android_MainActivity_nativeScene(
     constexpr std::size_t maximumRenderedParts = 2048;
     constexpr std::size_t headerSize = 5;
     constexpr std::size_t valuesPerPart = 11;
+    constexpr std::size_t playerTrailerSize = 5;
     const auto& map = native->session.map();
+    const auto& player = native->session.player();
+    const auto remotes = native->session.remotePlayers();
     const std::size_t count = std::min(map.parts.size(), maximumRenderedParts);
-    std::vector<jfloat> snapshot(headerSize + count * valuesPerPart, 0.0F);
+    const std::size_t remoteCount = std::min<std::size_t>(remotes.size(), 64);
+    constexpr std::size_t valuesPerRemote = 5;
+    const std::size_t playerOffset = headerSize + count * valuesPerPart;
+    const std::size_t remoteOffset = playerOffset + playerTrailerSize;
+    std::vector<jfloat> snapshot(remoteOffset + remoteCount * valuesPerRemote, 0.0F);
 
     snapshot[0] = map.baseplate ? 1.0F : 0.0F;
     const auto ground = colorFromHex(map.baseColor);
@@ -366,6 +373,23 @@ Java_com_blockyard_android_MainActivity_nativeScene(
         snapshot[offset + 9] = color[2];
         snapshot[offset + 10] = part.shape == "wedge" ? 1.0F :
                                  part.shape == "cyl" ? 2.0F : 0.0F;
+    }
+
+    // Append the authoritative shared-runtime local player state after map parts.
+    snapshot[playerOffset] = static_cast<jfloat>(player.x);
+    snapshot[playerOffset + 1] = static_cast<jfloat>(player.y);
+    snapshot[playerOffset + 2] = static_cast<jfloat>(player.z);
+    snapshot[playerOffset + 3] = static_cast<jfloat>(player.yaw);
+    snapshot[playerOffset + 4] = static_cast<jfloat>(remoteCount);
+
+    for (std::size_t index = 0; index < remoteCount; ++index) {
+        const auto& remote = remotes[index];
+        const std::size_t offset = remoteOffset + index * valuesPerRemote;
+        snapshot[offset] = static_cast<jfloat>(remote.x);
+        snapshot[offset + 1] = static_cast<jfloat>(remote.y);
+        snapshot[offset + 2] = static_cast<jfloat>(remote.z);
+        snapshot[offset + 3] = static_cast<jfloat>(remote.rotationY);
+        snapshot[offset + 4] = remote.moving ? 1.0F : 0.0F;
     }
 
     jfloatArray result = environment->NewFloatArray(static_cast<jsize>(snapshot.size()));
