@@ -16,7 +16,7 @@ The Android application uses OkHttp 4.12.0 for WebSocket connections. The Kotlin
 
 ## A4 — Android touch controls
 
-The Android screen includes a virtual joystick and dedicated jump button. Joystick displacement maps to the shared `InputState` direction axes with radial normalization. The activity advances the shared session at approximately 60 Hz and refreshes diagnostics and map snapshots separately at 4 Hz.
+The Android screen includes a virtual joystick and dedicated jump button. Joystick displacement maps to the shared `InputState` direction axes with radial normalization. The activity advances the shared session at approximately 60 Hz and refreshes diagnostics at 4 Hz and player/map snapshots at 20 Hz.
 
 ## A5.1 — OpenGL ES rendering foundation
 
@@ -29,3 +29,23 @@ The JNI bridge exports a bounded snapshot of the shared native `GameSession` map
 To bound mobile memory and frame time, the first pass renders at most 2,048 map parts. Wedge and cylinder shape codes are retained in the snapshot but are rendered as boxes in this increment; dedicated shape geometry and chunked visibility culling can follow. Local/remote avatars and camera following are subsequent A5 steps.
 
 A real-device visual/performance test remains required. Android release signing, authentication, and production distribution remain separate milestones.
+
+## A5.3 — local player and third-person camera
+
+The JNI scene snapshot now includes the authoritative local player position and yaw
+from the shared `GameSession`, after the bounded map-part records. The Android
+OpenGL ES renderer draws a classic six-part block avatar (head, torso, two arms,
+and two legs) from that state. Player snapshots are transferred at 20 Hz and
+interpolated on the render thread to avoid visibly stepping at the network/UI
+refresh interval.
+
+The camera follows behind the local avatar with smoothing. Its camera boom
+samples the path back toward the desired camera position against conservative
+world-space bounds for map parts, shortening the boom when geometry obstructs
+the view. The Windows renderer and shared gameplay physics remain unchanged.
+
+The current camera collision pass is intentionally conservative: rotated map
+parts use an enclosing axis-aligned bound, and camera sampling is discrete.
+A real-device visual test is still required, especially around narrow gaps,
+sloped parts, and dense geometry. Remote avatar rendering, camera look input,
+and more exact camera collision are follow-up work.

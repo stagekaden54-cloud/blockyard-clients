@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private var nativeHandle = 0L
     private var lastTickNanos = 0L
     private var lastStatusNanos = 0L
+    private var lastSceneNanos = 0L
     private var jumpPending = false
 
     private val updateLoop = object : Runnable {
@@ -46,9 +47,12 @@ class MainActivity : Activity() {
                 val movement = joystick.inputVector()
                 nativeTick(nativeHandle, delta.coerceIn(0.0, 0.1), movement.directionX, movement.directionZ, jumpPending)
                 jumpPending = false
+                if (now - lastSceneNanos >= SCENE_INTERVAL_NANOS) {
+                    rendererView.updateScene(nativeScene(nativeHandle))
+                    lastSceneNanos = now
+                }
                 if (now - lastStatusNanos >= STATUS_INTERVAL_NANOS) {
                     statusText.text = String(nativeStatus(nativeHandle), StandardCharsets.UTF_8)
-                    rendererView.updateScene(nativeScene(nativeHandle))
                     lastStatusNanos = now
                     val state = transport.connectionState()
                     connectButton.text = if (
@@ -189,6 +193,7 @@ class MainActivity : Activity() {
         private val NAME_PATTERN = Regex("[A-Za-z0-9 _-]{1,16}")
         private const val FRAME_INTERVAL_MS = 16L
         private const val STATUS_INTERVAL_NANOS = 250_000_000L
+        private const val SCENE_INTERVAL_NANOS = 50_000_000L
         init { System.loadLibrary("blockyard-android-core") }
     }
 }
