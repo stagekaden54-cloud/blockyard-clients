@@ -265,7 +265,7 @@ void testChatAndMapEventsStayInSharedRuntime() {
 int main() {
     testPlatformNeutralMovementAndInputBlocking();
     testConnectionWelcomePlayersAndCorrection();
-    testStableIdentitySurvivesReconnectWhenServerReissuesIt();
+    testStableIdentitySurvivesReconnectWhenServerReissuesIt();\n    testAuthoritativeRosterSnapshotsAndMembershipEvents();
     testChatAndMapEventsStayInSharedRuntime();
     std::cout << "All Blockyard shared runtime tests passed.\n";
     return 0;
