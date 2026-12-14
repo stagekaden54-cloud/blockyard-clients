@@ -1,4 +1,5 @@
 #include "blockyard/renderer.hpp"
+#include "blockyard/camera_collision.hpp"
 
 #include <raymath.h>
 
@@ -239,9 +240,38 @@ void Renderer::draw(
         static_cast<float>(player.y + 1.2) + cameraDistance_ * std::sin(pitch),
         static_cast<float>(player.z) - std::cos(yaw) * horizontalDistance
     };
+    // Sweep the camera boom against conservative world-space bounds. Rotated
+    // parts use their enclosing AABB so the camera never clips through corners.
+    std::vector<camera::Aabb> collisionBoxes;
+    collisionBoxes.reserve(map.parts.size());
+    for (const MapPart& part : map.parts) {
+        const float radians = part.rotationDegrees * DEG2RAD;
+        const float cosine = std::abs(std::cos(radians));
+        const float sine = std::abs(std::sin(radians));
+        const float halfX = (part.width * cosine + part.depth * sine) * 0.5F;
+        const float halfZ = (part.depth * cosine + part.width * sine) * 0.5F;
+        const float halfY = part.height * 0.5F;
+        collisionBoxes.push_back({
+            {part.x - halfX, part.y - halfY, part.z - halfZ},
+            {part.x + halfX, part.y + halfY, part.z + halfZ}
+        });
+    }
+    const camera::Vec3 safePosition = camera::clampCameraPosition(
+        {target.x, target.y, target.z},
+        {desiredPosition.x, desiredPosition.y, desiredPosition.z},
+        collisionBoxes.data(), collisionBoxes.size(), 0.35F
+    );
+    const Vector3 collisionAdjustedPosition{
+        safePosition.x, safePosition.y, safePosition.z
+    };
     const float cameraBlend = std::clamp(deltaSeconds * 8.0F, 0.0F, 1.0F);
     camera_.target = Vector3Lerp(camera_.target, target, cameraBlend);
-    camera_.position = Vector3Lerp(camera_.position, desiredPosition, cameraBlend);
+    // Retract immediately when obstructed; smooth only when the path is clear.
+    const bool obstructed = safePosition.x != desiredPosition.x ||
+        safePosition.y != desiredPosition.y || safePosition.z != desiredPosition.z;
+    camera_.position = obstructed
+        ? collisionAdjustedPosition
+        : Vector3Lerp(camera_.position, desiredPosition, cameraBlend);
 
     BeginDrawing();
     ClearBackground(Color{158, 204, 235, 255});

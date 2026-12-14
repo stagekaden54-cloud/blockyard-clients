@@ -20,7 +20,7 @@ a separate, server-side feature.
 ## Current limitations
 
 - Wedge parts currently render as cube placeholders.
-- Windows camera collision around walls and narrow spaces still needs a dedicated milestone.
+- Windows camera collision now sweeps the camera boom against conservative world-space bounds for map parts. Rotated parts use enclosing AABBs; collision retracts immediately while unobstructed camera motion remains smoothed. Physical Windows testing is still required.
 - The client needs hands-on testing on a Windows PC before it can be considered a tester release.
 - Native authentication handoff and secure credential exchange remain separate backend work.
 
