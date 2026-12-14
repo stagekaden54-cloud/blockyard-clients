@@ -151,3 +151,30 @@ backend must authenticate the account, issue the same opaque `userId` on
 subsequent connections, and bind it to the room-session `id`. Until that
 backend contract is implemented, older servers remain compatible but will
 provide only session-scoped identity.
+
+
+## Authoritative roster reconciliation (A1.7)
+
+The native shared session treats each well-formed `players.list` message as a
+complete room-membership snapshot. It builds a replacement roster off to the
+side and swaps it in only when every entry is structurally valid and each
+room-session player ID is unique. A malformed or duplicate-ID snapshot is
+ignored, preserving the last known-good roster.
+
+A valid snapshot removes players that are no longer present and updates
+positions for players that remain. Display name, color, reported platform,
+and a previously known stable opaque identity are retained when a periodic
+position snapshot omits those optional fields. The local room-session ID is
+excluded from the remote roster.
+
+`playerJoined` upserts a validated player record and `playerLeft` removes
+only a numeric room-session ID. Malformed leave events are ignored. The
+renderer already consumes the current roster every frame and prunes remote
+interpolation state for IDs no longer present, so an open Players panel and
+remote visuals reflect session changes without reopening the panel.
+
+These are client-side reconciliation guarantees. The server remains
+responsible for authenticating accounts, assigning room-session IDs, and
+broadcasting complete, correctly ordered membership snapshots and events.
+The client does not independently verify server honesty or provide transport
+authentication beyond the existing secure WebSocket connection.
