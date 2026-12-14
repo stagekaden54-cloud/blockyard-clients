@@ -64,9 +64,9 @@ namespace {
         result.z = position.at("z").get<double>();
         result.rotationY = value.value("rotY", 0.0);
         result.moving = value.value("anim", 0.0) > 0.0;
-        result.platform = platform::normalizeReported(
-            value.value("platform", std::string("Unknown"))
-        );
+        result.platform = value.contains("platform") && value.at("platform").is_string()
+            ? platform::normalizeReported(value.at("platform").get<std::string>())
+            : "Unknown";
 
         if (!std::isfinite(result.x) || !std::isfinite(result.y) ||
             !std::isfinite(result.z) || !std::isfinite(result.rotationY)) {
