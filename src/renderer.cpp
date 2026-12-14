@@ -2,6 +2,7 @@
 #include "blockyard/camera_collision.hpp"
 #include "blockyard/gamepad_input.hpp"
 #include "blockyard/platform_identity.hpp"
+#include "blockyard/player_identity.hpp"
 
 #include <raymath.h>
 
@@ -286,7 +287,8 @@ void Renderer::draw(
     bool chatAvailable,
     bool chatInputActive,
     const std::string& chatDraft,
-    const std::string& playerName
+    const std::string& playerName,
+    const std::string& playerIdentityId
 ) {
     if (!menuOpen_) {
         cameraDistance_ = std::clamp(cameraDistance_ - GetMouseWheelMove() * 2.0F, 6.0F, 36.0F);
@@ -500,25 +502,49 @@ void Renderer::draw(
                 DrawRectangle(contentX, y, contentWidth, rowHeight - 2,
                               (index % 2 == 0) ? Color{42, 52, 66, 255} : Color{34, 43, 56, 255});
                 std::string name;
-                std::string platform;
-                if (index == 0) {
-                    name = playerName + " (You)";
-                    platform = std::string(platform::currentName());
+                std::string rawName;
+                std::string stableId;
+                int roomPlayerId = 0;
+                bool localPlayer = index == 0;
+                std::string platformName;
+                if (localPlayer) {
+                    rawName = playerName;
+                    stableId = playerIdentityId;
+                    platformName = std::string(platform::currentName());
                 } else {
                     const RemotePlayer& entry = remotePlayers[static_cast<std::size_t>(index - 1)];
-                    name = entry.name.empty() ? "Player" : entry.name;
-                    platform = entry.platform.empty() ? "UNKNOWN" : entry.platform;
-                    std::transform(platform.begin(), platform.end(), platform.begin(),
+                    rawName = entry.name.empty() ? "Player" : entry.name;
+                    stableId = entry.identityStable ? entry.identityId : std::string{};
+                    roomPlayerId = entry.id;
+                    platformName = entry.platform.empty() ? "UNKNOWN" : entry.platform;
+                    std::transform(platformName.begin(), platformName.end(), platformName.begin(),
                         [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
                 }
-                if (name.size() > 25) name.resize(22), name += "...";
+
+                const auto sameName = [](const std::string& left, const std::string& right) {
+                    if (left.size() != right.size()) return false;
+                    return std::equal(left.begin(), left.end(), right.begin(),
+                        [](unsigned char a, unsigned char b) {
+                            return std::tolower(a) == std::tolower(b);
+                        });
+                };
+                int matchingNames = sameName(rawName, playerName) ? 1 : 0;
+                for (const RemotePlayer& candidate : remotePlayers) {
+                    if (sameName(rawName, candidate.name.empty() ? std::string("Player") : candidate.name)) {
+                        ++matchingNames;
+                    }
+                }
+                name = identity::displayLabel(rawName, matchingNames > 1,
+                    stableId, roomPlayerId, localPlayer);
+                if (localPlayer) name += " (You)";
+                if (name.size() > 31) name.resize(28), name += "...";
                 DrawText(name.c_str(), contentX + 10, y + 8, 14, RAYWHITE);
                 const int badgeX = static_cast<int>(panelX + panelWidth - 112.0F);
                 DrawRectangleRounded(Rectangle{static_cast<float>(badgeX), static_cast<float>(y + 5),
                                                 94.0F, 22.0F}, 0.2F, 5,
                                      Color{68, 82, 101, 255});
-                if (platform.size() > 12) platform.resize(12);
-                DrawText(platform.c_str(), badgeX + 7, y + 10, 10, SKYBLUE);
+                if (platformName.size() > 12) platformName.resize(12);
+                DrawText(platformName.c_str(), badgeX + 7, y + 10, 10, SKYBLUE);
             }
             if (totalRows > visibleRows) {
                 DrawText("Scroll to see everyone", contentX, static_cast<int>(panelY + panelHeight - 24.0F),

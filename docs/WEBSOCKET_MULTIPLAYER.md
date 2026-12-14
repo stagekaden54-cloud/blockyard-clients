@@ -128,3 +128,26 @@ Production connections must use `wss://` with certificate and hostname
 validation enabled. Server-side movement limits reduce teleporting and
 implausible speed changes, but they are not a substitute for full authoritative
 physics simulation.
+
+
+## Player identity and duplicate display names (A1.6)
+
+The client accepts an optional `userId` string in the `welcome` payload and
+each player object in `welcome.players`, `players.list`, and
+`playerJoined.player`. This must be an opaque, stable, server-issued account
+identifier (1–64 ASCII letters, digits, hyphens, underscores, periods, or
+colons). Do not send a username, email address, or other personal information
+as this value.
+
+The numeric `id` remains the room-session player ID used for live room
+membership and movement snapshots. It is not a persistent account identifier.
+When a stable `userId` is available, the client carries it with the player
+presentation data and uses it to disambiguate duplicate display names. When it
+is absent or malformed, the client falls back to a room-session label and does
+not claim cross-reconnect identity continuity.
+
+The client cannot create or verify a persistent identity on its own. The
+backend must authenticate the account, issue the same opaque `userId` on
+subsequent connections, and bind it to the room-session `id`. Until that
+backend contract is implemented, older servers remain compatible but will
+provide only session-scoped identity.

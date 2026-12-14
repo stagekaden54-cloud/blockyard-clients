@@ -1,5 +1,6 @@
 #include "blockyard/session.hpp"
 #include "blockyard/platform_identity.hpp"
+#include "blockyard/player_identity.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -67,6 +68,10 @@ namespace {
         result.platform = value.contains("platform") && value.at("platform").is_string()
             ? platform::normalizeReported(value.at("platform").get<std::string>())
             : "Unknown";
+        result.identityId = value.contains("userId") && value.at("userId").is_string()
+            ? identity::normalizeStableId(value.at("userId").get<std::string>())
+            : std::string{};
+        result.identityStable = !result.identityId.empty();
 
         if (!std::isfinite(result.x) || !std::isfinite(result.y) ||
             !std::isfinite(result.z) || !std::isfinite(result.rotationY)) {
@@ -246,6 +251,10 @@ const std::string& GameSession::networkStatus() const noexcept {
     return networkStatus_;
 }
 
+const std::string& GameSession::playerIdentityId() const noexcept {
+    return playerIdentityId_;
+}
+
 void GameSession::processNetworkEvents() {
     for (const auto& event : transport_.pollEvents()) {
         if (event.type == network::NetworkEventType::Connected) {
@@ -255,6 +264,7 @@ void GameSession::processNetworkEvents() {
                 ? "Reconnected; rejoining room" : "Joining";
             joinedRoom_ = false;
             ownPlayerId_ = -1;
+            playerIdentityId_.clear();
             remotePlayers_.clear();
             jumpPending_ = false;
             networkAccumulator_ = 0.0;
@@ -268,6 +278,7 @@ void GameSession::processNetworkEvents() {
             const bool wasInRoom = joinedRoom_;
             joinedRoom_ = false;
             ownPlayerId_ = -1;
+            playerIdentityId_.clear();
             remotePlayers_.clear();
             jumpPending_ = false;
             networkAccumulator_ = 0.0;
@@ -287,6 +298,7 @@ void GameSession::processNetworkEvents() {
             networkStatus_ = event.detail.empty() ? "Disconnected" : event.detail;
             joinedRoom_ = false;
             ownPlayerId_ = -1;
+            playerIdentityId_.clear();
             remotePlayers_.clear();
             jumpPending_ = false;
             if (wasInRoom) {
@@ -310,6 +322,9 @@ void GameSession::processNetworkEvents() {
                 }
 
                 ownPlayerId_ = payload.value("id", -1);
+                playerIdentityId_ = payload.contains("userId") && payload.at("userId").is_string()
+                    ? identity::normalizeStableId(payload.at("userId").get<std::string>())
+                    : std::string{};
                 networkStatus_ = "Connected";
                 if (payload.contains("spawn") && payload.at("spawn").is_object()) {
                     const auto& spawn = payload.at("spawn");
@@ -352,6 +367,10 @@ void GameSession::processNetworkEvents() {
                             remote.name = found->second.name;
                             remote.color = found->second.color;
                             remote.platform = found->second.platform;
+                            if (!remote.identityStable && found->second.identityStable) {
+                                remote.identityId = found->second.identityId;
+                                remote.identityStable = true;
+                            }
                         } else {
                             remote.name = "Player";
                             remote.color = "#3696d2";

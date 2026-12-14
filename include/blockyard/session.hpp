@@ -37,6 +37,7 @@ public:
     [[nodiscard]] bool joinedRoom() const noexcept;
     [[nodiscard]] bool chatAvailable() const noexcept;
     [[nodiscard]] const std::string& networkStatus() const noexcept;
+    [[nodiscard]] const std::string& playerIdentityId() const noexcept;
 
 private:
     void processNetworkEvents();
@@ -48,6 +49,7 @@ private:
     game::Player player_;
     network::Transport& transport_;
     std::string playerName_;
+    std::string playerIdentityId_;
     std::string networkStatus_{"Offline"};
     std::array<double, 3> roomSpawn_{0.0, 0.1, 0.0};
     std::map<int, RemotePlayer> remotePlayers_;

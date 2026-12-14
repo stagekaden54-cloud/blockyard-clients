@@ -108,13 +108,15 @@ void testConnectionWelcomePlayersAndCorrection() {
 
     const nlohmann::json welcome{
         {"id", 42},
+        {"userId", "account-kaden-opaque"},
         {"world", {{"baseplate", true}, {"ground", "#5a8f4e"}}},
         {"blocks", nlohmann::json::array()},
         {"spawn", {{"x", 5.0}, {"y", 2.0}, {"z", 6.0}}},
         {"players", nlohmann::json::array({
             nlohmann::json{
                 {"id", 77},
-                {"name", "RemoteBuilder"},
+                {"name", "MobileBuilder"},
+                {"userId", "user-remote-77"},
                 {"color", "#3696d2"},
                 {"pos", {{"x", 8.0}, {"y", 2.0}, {"z", 6.0}}}
             }
@@ -132,8 +134,11 @@ void testConnectionWelcomePlayersAndCorrection() {
     assert(session.player().x == 5.0);
     assert(session.player().y == 2.0);
     assert(session.player().z == 6.0);
+    assert(session.playerIdentityId() == "account-kaden-opaque");
     assert(session.remotePlayers().size() == 1);
-    assert(session.remotePlayers().front().name == "RemoteBuilder");
+    assert(session.remotePlayers().front().name == "MobileBuilder");
+    assert(session.remotePlayers().front().identityStable);
+    assert(session.remotePlayers().front().identityId == "user-remote-77");
 
     const nlohmann::json rejected{
         {"accepted", false},
@@ -151,6 +156,50 @@ void testConnectionWelcomePlayersAndCorrection() {
     assert(session.player().z == 4.0);
     assert(session.player().yaw == 0.5);
     assert(session.networkStatus() == "Position corrected by server");
+}
+
+void testStableIdentitySurvivesReconnectWhenServerReissuesIt() {
+    FakeTransport transport;
+    transport.connectionState = network::ConnectionState::Connected;
+    GameSession session(makeStarterMap(), transport, "Builder");
+
+    const auto welcome = [] {
+        return nlohmann::json{
+            {"id", 9},
+            {"userId", "stable-account-9"},
+            {"world", {{"baseplate", true}}},
+            {"blocks", nlohmann::json::array()},
+            {"players", nlohmann::json::array()}
+        };
+    };
+
+    transport.push({network::NetworkEventType::Connected, std::nullopt, "Connected"});
+    session.update(0.0, InputState{});
+    transport.push({
+        network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::Welcome, welcome()),
+        {}
+    });
+    session.update(0.0, InputState{});
+    assert(session.playerIdentityId() == "stable-account-9");
+
+    transport.push({network::NetworkEventType::Reconnecting, std::nullopt, "Retry"});
+    session.update(0.0, InputState{});
+    assert(session.playerIdentityId().empty());
+
+    transport.push({
+        network::NetworkEventType::Connected,
+        std::nullopt,
+        "Connection restored"
+    });
+    session.update(0.0, InputState{});
+    transport.push({
+        network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::Welcome, welcome()),
+        {}
+    });
+    session.update(0.0, InputState{});
+    assert(session.playerIdentityId() == "stable-account-9");
 }
 
 void testChatAndMapEventsStayInSharedRuntime() {
@@ -216,6 +265,7 @@ void testChatAndMapEventsStayInSharedRuntime() {
 int main() {
     testPlatformNeutralMovementAndInputBlocking();
     testConnectionWelcomePlayersAndCorrection();
+    testStableIdentitySurvivesReconnectWhenServerReissuesIt();
     testChatAndMapEventsStayInSharedRuntime();
     std::cout << "All Blockyard shared runtime tests passed.\n";
     return 0;
