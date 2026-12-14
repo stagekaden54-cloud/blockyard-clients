@@ -34,6 +34,10 @@ class BlockyardRendererView(context: Context) : GLSurfaceView(context) {
     fun updateScene(snapshot: FloatArray) {
         sceneRenderer.updateScene(snapshot)
     }
+
+    fun addCameraLookDelta(deltaX: Float, deltaY: Float) {
+        queueEvent { sceneRenderer.addCameraLookDelta(deltaX, deltaY) }
+    }
 }
 
 private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
