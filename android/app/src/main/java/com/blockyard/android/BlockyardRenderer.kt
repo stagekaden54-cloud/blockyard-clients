@@ -453,6 +453,13 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
             z += (targetZ - z) * blend
             yaw += shortestAngle(targetYaw - yaw) * blend
         }
+
+        private fun shortestAngle(value: Float): Float {
+            var result = value
+            while (result > Math.PI) result -= (Math.PI * 2.0).toFloat()
+            while (result < -Math.PI) result += (Math.PI * 2.0).toFloat()
+            return result
+        }
     }
 
     private data class MapCollisionPart(
