@@ -486,7 +486,7 @@ void Renderer::draw(
                      contentX, contentY, 16, RAYWHITE);
             DrawText("PLATFORM*", static_cast<int>(panelX + panelWidth - 112.0F),
                      contentY + 24, 10, LIGHTGRAY);
-            DrawText("Local: build-target detected | Remote: server-reported",
+            DrawText("Local: build-target detected | Remote: reported, unverified",
                      contentX, contentY + 26, 9, LIGHTGRAY);
             const int rowTop = contentY + 44;
             const int rowHeight = 34;
