@@ -143,6 +143,32 @@ void testFinish() {
     assert(std::abs(player.x - 10.0) < 1e-9);
 }
 
+
+void testFallBelowWorldRespawnsAndResetsMovementState() {
+    const World world = buildWorld({}, false);
+    Player player = createPlayer(world);
+    player.x = 12.0;
+    player.y = -81.0;
+    player.z = -7.0;
+    player.verticalVelocity = -20.0;
+    player.yaw = 1.25;
+    player.onGround = true;
+    player.teleportLock = 42;
+
+    const StepEvents events = stepPlayer(
+        player, world, Input{.directionX = 1.0, .directionZ = 0.0}, 1.0 / 30.0
+    );
+    assert(events.died);
+    assert(player.deaths == 1);
+    assert(std::abs(player.x - world.spawn[0]) < 1e-9);
+    assert(std::abs(player.y - world.spawn[1]) < 1e-9);
+    assert(std::abs(player.z - world.spawn[2]) < 1e-9);
+    assert(player.verticalVelocity == 0.0);
+    assert(player.yaw == 0.0);
+    assert(!player.onGround);
+    assert(player.teleportLock == -1);
+}
+
 } // namespace
 
 int main() {
