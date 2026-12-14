@@ -205,3 +205,20 @@ application close codes remain non-retryable.
 The client can only rejoin a public room using its current display-name join
 flow. Persistent authenticated account restoration is a backend/authentication
 prerequisite and is not claimed by this client milestone.
+
+
+## Player fall recovery and respawn (A1.9)
+
+The shared physics runtime respawns a player who falls below the existing
+world kill plane, and retains the current checkpoint as the respawn location.
+Respawn resets vertical velocity, grounded state, facing direction, and
+teleport-pad lock. The simulation ends the current physics step on death so
+held movement input cannot immediately carry the new character away from the
+spawn point.
+
+When connected to a room, the session immediately publishes the respawn
+position with idle movement state instead of waiting for the next regular
+15 Hz position update. The initial spawn is taken from the server's validated
+welcome payload; checkpoints update the local respawn point as the player
+reaches them. The client still relies on the server to validate accepted
+movement and does not claim that client-side respawn is authoritative.
