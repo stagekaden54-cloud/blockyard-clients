@@ -159,6 +159,113 @@ Renderer::~Renderer() {
     if (cylinder_.meshCount > 0) UnloadModel(cylinder_);
 }
 
+void Renderer::updateUi() {
+    const int screenWidth = GetScreenWidth();
+    const Vector2 mouse = GetMousePosition();
+    const Rectangle launcher{static_cast<float>(screenWidth - 58), 14.0F, 42.0F, 38.0F};
+    const bool controller = IsGamepadAvailable(0);
+    const bool controllerB = controller &&
+        IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT);
+    const bool controllerA = controller &&
+        IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
+
+    if (IsKeyPressed(KEY_B) || controllerB ||
+        (CheckCollisionPointRec(mouse, launcher) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT))) {
+        menuOpen_ = !menuOpen_;
+    }
+    if (!menuOpen_) return;
+    if (IsKeyPressed(KEY_ESCAPE)) {
+        menuOpen_ = false;
+        return;
+    }
+
+    const float panelWidth = 390.0F;
+    const float panelHeight = std::min(470.0F, static_cast<float>(GetScreenHeight()) - 36.0F);
+    const float panelX = static_cast<float>(screenWidth) - panelWidth - 16.0F;
+    const float panelY = 62.0F;
+    const float tabWidth = (panelWidth - 24.0F) / 3.0F;
+    for (int tab = 0; tab < 3; ++tab) {
+        const Rectangle tabRect{panelX + 12.0F + tabWidth * static_cast<float>(tab),
+                                panelY + 44.0F, tabWidth - 3.0F, 34.0F};
+        if (CheckCollisionPointRec(mouse, tabRect) &&
+            IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            activeMenuTab_ = tab;
+            selectedMenuItem_ = 0;
+        }
+    }
+
+    if (controller) {
+        if (IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_LEFT)) {
+            activeMenuTab_ = std::max(0, activeMenuTab_ - 1);
+        }
+        if (IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) {
+            activeMenuTab_ = std::min(2, activeMenuTab_ + 1);
+        }
+        if (IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_UP)) {
+            if (activeMenuTab_ == 0) playerListScroll_ = std::max(0.0F, playerListScroll_ - 1.0F);
+            else selectedMenuItem_ = std::max(0, selectedMenuItem_ - 1);
+        }
+        if (IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_DOWN)) {
+            if (activeMenuTab_ == 0) playerListScroll_ += 1.0F;
+            else selectedMenuItem_ = std::min(1, selectedMenuItem_ + 1);
+        }
+        if (controllerA && activeMenuTab_ == 1) {
+            if (selectedMenuItem_ == 0) cameraSensitivity_ = std::min(1.0F, cameraSensitivity_ + 0.05F);
+            else graphicsQuality_ = (graphicsQuality_ + 1) % 3;
+        }
+    }
+    if (IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A)) {
+        if (activeMenuTab_ == 1 && selectedMenuItem_ == 0)
+            cameraSensitivity_ = std::max(0.05F, cameraSensitivity_ - 0.05F);
+        else if (activeMenuTab_ == 1 && selectedMenuItem_ == 1)
+            graphicsQuality_ = std::max(0, graphicsQuality_ - 1);
+        else if (activeMenuTab_ > 0) activeMenuTab_--;
+    }
+    if (IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D)) {
+        if (activeMenuTab_ == 1 && selectedMenuItem_ == 0)
+            cameraSensitivity_ = std::min(1.0F, cameraSensitivity_ + 0.05F);
+        else if (activeMenuTab_ == 1 && selectedMenuItem_ == 1)
+            graphicsQuality_ = std::min(2, graphicsQuality_ + 1);
+        else if (activeMenuTab_ < 2) activeMenuTab_++;
+    }
+    if (IsKeyPressed(KEY_UP)) {
+        if (activeMenuTab_ == 0) playerListScroll_ = std::max(0.0F, playerListScroll_ - 1.0F);
+        else selectedMenuItem_ = std::max(0, selectedMenuItem_ - 1);
+    }
+    if (IsKeyPressed(KEY_DOWN)) {
+        if (activeMenuTab_ == 0) playerListScroll_ += 1.0F;
+        else selectedMenuItem_ = std::min(1, selectedMenuItem_ + 1);
+    }
+
+    const int contentY = static_cast<int>(panelY + 94.0F);
+    const int contentX = static_cast<int>(panelX + 16.0F);
+    const int contentWidth = static_cast<int>(panelWidth - 32.0F);
+    if (activeMenuTab_ == 0) {
+        const int visibleRows = std::max(1, static_cast<int>((panelHeight - 166.0F) / 34.0F));
+        playerListScroll_ = std::clamp(playerListScroll_, 0.0F, 100000.0F);
+        const Rectangle listArea{static_cast<float>(contentX), static_cast<float>(contentY + 40),
+                                 static_cast<float>(contentWidth), static_cast<float>(visibleRows * 34)};
+        if (CheckCollisionPointRec(mouse, listArea)) {
+            playerListScroll_ = std::max(0.0F, playerListScroll_ - GetMouseWheelMove());
+        }
+    } else if (activeMenuTab_ == 1) {
+        const Rectangle sensitivityBar{static_cast<float>(contentX), static_cast<float>(contentY + 42),
+                                       static_cast<float>(contentWidth), 20.0F};
+        if (CheckCollisionPointRec(mouse, sensitivityBar) &&
+            IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+            const float ratio = std::clamp((mouse.x - sensitivityBar.x) / sensitivityBar.width, 0.0F, 1.0F);
+            cameraSensitivity_ = 0.05F + ratio * 0.95F;
+        }
+        const Rectangle qualityArea{static_cast<float>(contentX), static_cast<float>(contentY + 112),
+                                    static_cast<float>(contentWidth), 42.0F};
+        if (CheckCollisionPointRec(mouse, qualityArea) &&
+            IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            graphicsQuality_ = (graphicsQuality_ + 1) % 3;
+        }
+    }
+    SetTargetFPS(graphicsQuality_ == 0 ? 30 : (graphicsQuality_ == 1 ? 60 : 120));
+}
+
 void Renderer::draw(
     const BlockyardMap& map,
     const game::Player& player,
@@ -297,7 +404,7 @@ void Renderer::draw(
 
     if (map.baseplate) {
         DrawPlane(Vector3{0.0F, -0.08F, 0.0F}, Vector2{128.0F, 128.0F}, parseColor(map.baseColor));
-        DrawGrid(128, 1.0F);
+        if (graphicsQuality_ > 0) DrawGrid(128, 1.0F);
     }
 
     for (const MapPart& part : map.parts) {
