@@ -63,6 +63,7 @@ namespace {
         result.z = position.at("z").get<double>();
         result.rotationY = value.value("rotY", 0.0);
         result.moving = value.value("anim", 0.0) > 0.0;
+        result.platform = value.value("platform", std::string("Unknown"));
 
         if (!std::isfinite(result.x) || !std::isfinite(result.y) ||
             !std::isfinite(result.z) || !std::isfinite(result.rotationY)) {
@@ -347,9 +348,11 @@ void GameSession::processNetworkEvents() {
                         if (found != remotePlayers_.end()) {
                             remote.name = found->second.name;
                             remote.color = found->second.color;
+                            remote.platform = found->second.platform;
                         } else {
                             remote.name = "Player";
                             remote.color = "#3696d2";
+                            remote.platform = "Unknown";
                         }
                         remotePlayers_[remote.id] = std::move(remote);
                     }

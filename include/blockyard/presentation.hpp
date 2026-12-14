@@ -15,6 +15,7 @@ struct RemotePlayer final {
     double z{0.0};
     double rotationY{0.0};
     bool moving{false};
+    std::string platform{"Unknown"};
 };
 
 struct ChatMessageLine final {
