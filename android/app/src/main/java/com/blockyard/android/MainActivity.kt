@@ -201,7 +201,11 @@ class MainActivity : Activity() {
                 if (index >= 0) {
                     val x = event.getX(index)
                     val y = event.getY(index)
-                    rendererView.addCameraLookDelta(x - lastCameraTouchX, y - lastCameraTouchY)
+                    val density = resources.displayMetrics.density.coerceAtLeast(1f)
+                    rendererView.addCameraLookDelta(
+                        (x - lastCameraTouchX) / density,
+                        (y - lastCameraTouchY) / density
+                    )
                     lastCameraTouchX = x
                     lastCameraTouchY = y
                 }
