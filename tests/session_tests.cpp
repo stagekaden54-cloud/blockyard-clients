@@ -260,12 +260,83 @@ void testChatAndMapEventsStayInSharedRuntime() {
     assert(session.map().parts.size() == 1);
 }
 
+
+void testAuthoritativeRosterSnapshotsAndMembershipEvents() {
+    FakeTransport transport;
+    transport.connectionState = network::ConnectionState::Connected;
+    GameSession session(makeStarterMap(), transport, "Local");
+
+    transport.push({network::NetworkEventType::Connected, std::nullopt, "Connected"});
+    session.update(0.0, InputState{});
+    const nlohmann::json welcome{
+        {"id", 1},
+        {"world", {{"baseplate", true}}},
+        {"blocks", nlohmann::json::array()},
+        {"players", nlohmann::json::array({
+            nlohmann::json{{"id", 2}, {"name", "Alex"}, {"userId", "stable-alex"},
+                {"platform", "WINDOWS"}, {"pos", {{"x", 1.0}, {"y", 2.0}, {"z", 3.0}}}},
+            nlohmann::json{{"id", 3}, {"name", "Casey"},
+                {"pos", {{"x", 4.0}, {"y", 2.0}, {"z", 3.0}}}}
+        })}
+    };
+    transport.push({network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::Welcome, welcome), {}});
+    session.update(0.0, InputState{});
+    assert(session.remotePlayers().size() == 2);
+
+    transport.push({network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::Players, nlohmann::json{
+            {"list", nlohmann::json::array({
+                nlohmann::json{{"id", 2}, {"pos", {{"x", 8.0}, {"y", 2.0}, {"z", 3.0}}}}
+            })}
+        }), {}});
+    session.update(0.0, InputState{});
+    auto players = session.remotePlayers();
+    assert(players.size() == 1);
+    assert(players.front().id == 2);
+    assert(players.front().name == "Alex");
+    assert(players.front().identityStable);
+    assert(players.front().identityId == "stable-alex");
+    assert(players.front().platform == "Windows");
+
+    transport.push({network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::Players, nlohmann::json{
+            {"list", nlohmann::json::array({
+                nlohmann::json{{"id", 4}, {"pos", {{"x", 0.0}, {"y", 0.0}, {"z", 0.0}}}},
+                nlohmann::json{{"id", 4}, {"pos", {{"x", 1.0}, {"y", 0.0}, {"z", 0.0}}}}
+            })}
+        }), {}});
+    session.update(0.0, InputState{});
+    assert(session.remotePlayers().size() == 1);
+    assert(session.remotePlayers().front().id == 2);
+
+    transport.push({network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::PlayerJoined, nlohmann::json{
+            {"player", nlohmann::json{{"id", 5}, {"name", "Jordan"},
+                {"userId", "stable-jordan"}, {"pos", {{"x", 2.0}, {"y", 1.0}, {"z", 0.0}}}}}
+        }), {}});
+    session.update(0.0, InputState{});
+    assert(session.remotePlayers().size() == 2);
+
+    transport.push({network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::PlayerLeft, nlohmann::json{{"id", 5}}), {}});
+    session.update(0.0, InputState{});
+    assert(session.remotePlayers().size() == 1);
+    assert(session.remotePlayers().front().id == 2);
+
+    transport.push({network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::PlayerLeft, nlohmann::json{{"id", "bad"}}), {}});
+    session.update(0.0, InputState{});
+    assert(session.remotePlayers().size() == 1);
+}
+
 } // namespace
 
 int main() {
     testPlatformNeutralMovementAndInputBlocking();
     testConnectionWelcomePlayersAndCorrection();
-    testStableIdentitySurvivesReconnectWhenServerReissuesIt();\n    testAuthoritativeRosterSnapshotsAndMembershipEvents();
+    testStableIdentitySurvivesReconnectWhenServerReissuesIt();
+    testAuthoritativeRosterSnapshotsAndMembershipEvents();
     testChatAndMapEventsStayInSharedRuntime();
     std::cout << "All Blockyard shared runtime tests passed.\n";
     return 0;
