@@ -355,29 +355,42 @@ void GameSession::processNetworkEvents() {
             }
 
             case network::ServerMessageType::Players:
+                // A valid periodic list is a complete authoritative room snapshot.
+                // Build it separately so malformed or duplicate entries cannot
+                // partially erase the last known-good roster.
                 if (payload.contains("list") && payload.at("list").is_array()) {
+                    std::map<int, RemotePlayer> nextPlayers;
+                    bool validSnapshot = true;
                     for (const auto& item : payload.at("list")) {
                         RemotePlayer remote;
-                        if (!readRemotePlayer(item, remote, false) ||
-                            remote.id == ownPlayerId_) {
-                            continue;
+                        if (!readRemotePlayer(item, remote, false)) {
+                            validSnapshot = false;
+                            break;
                         }
+                        if (remote.id == ownPlayerId_) continue;
+                        if (nextPlayers.contains(remote.id)) {
+                            validSnapshot = false;
+                            break;
+                        }
+
                         const auto found = remotePlayers_.find(remote.id);
                         if (found != remotePlayers_.end()) {
-                            remote.name = found->second.name;
-                            remote.color = found->second.color;
-                            remote.platform = found->second.platform;
+                            if (remote.name.empty()) remote.name = found->second.name;
+                            if (remote.color.empty()) remote.color = found->second.color;
+                            if (remote.platform == "Unknown") {
+                                remote.platform = found->second.platform;
+                            }
                             if (!remote.identityStable && found->second.identityStable) {
                                 remote.identityId = found->second.identityId;
                                 remote.identityStable = true;
                             }
                         } else {
-                            remote.name = "Player";
-                            remote.color = "#3696d2";
-                            remote.platform = "Unknown";
+                            if (remote.name.empty()) remote.name = "Player";
+                            if (remote.color.empty()) remote.color = "#3696d2";
                         }
-                        remotePlayers_[remote.id] = std::move(remote);
+                        nextPlayers.emplace(remote.id, std::move(remote));
                     }
+                    if (validSnapshot) remotePlayers_ = std::move(nextPlayers);
                 }
                 break;
 
@@ -386,13 +399,25 @@ void GameSession::processNetworkEvents() {
                     RemotePlayer remote;
                     if (readRemotePlayer(payload.at("player"), remote, true) &&
                         remote.id != ownPlayerId_) {
+                        const auto found = remotePlayers_.find(remote.id);
+                        if (found != remotePlayers_.end()) {
+                            if (!remote.identityStable && found->second.identityStable) {
+                                remote.identityId = found->second.identityId;
+                                remote.identityStable = true;
+                            }
+                            if (remote.platform == "Unknown") {
+                                remote.platform = found->second.platform;
+                            }
+                        }
                         remotePlayers_[remote.id] = std::move(remote);
                     }
                 }
                 break;
 
             case network::ServerMessageType::PlayerLeft:
-                remotePlayers_.erase(payload.value("id", -1));
+                if (payload.contains("id") && payload.at("id").is_number_integer()) {
+                    remotePlayers_.erase(payload.at("id").get<int>());
+                }
                 break;
 
             case network::ServerMessageType::Chat:
