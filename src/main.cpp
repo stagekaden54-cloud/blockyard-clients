@@ -138,10 +138,11 @@ int main(int argc, char** argv) {
 
         while (!WindowShouldClose()) {
             const float frameTime = std::min(GetFrameTime(), 0.1F);
+            renderer.updateUi();
             const bool chatAvailable = session.chatAvailable();
-            bool blockGameplayInput = chatInputActive;
+            bool blockGameplayInput = chatInputActive || renderer.menuOpen();
 
-            if (!chatInputActive && chatAvailable && IsKeyPressed(KEY_ENTER)) {
+            if (!chatInputActive && !renderer.menuOpen() && chatAvailable && IsKeyPressed(KEY_ENTER)) {
                 chatInputActive = true;
                 blockGameplayInput = true;
                 chatDraft.clear();
@@ -202,7 +203,8 @@ int main(int argc, char** argv) {
                 chatMessages,
                 session.chatAvailable(),
                 chatInputActive,
-                chatDraft
+                chatDraft,
+                playerName
             );
         }
     } catch (const std::exception& error) {
