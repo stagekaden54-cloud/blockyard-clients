@@ -451,7 +451,7 @@ void Renderer::draw(
     const int screenWidth = GetScreenWidth();
     const Rectangle launcher{static_cast<float>(screenWidth - 58), 14.0F, 42.0F, 38.0F};
     DrawRectangleRounded(launcher, 0.18F, 6, Color{190, 35, 42, 255});
-    DrawRectangleRoundedLines(launcher, 0.18F, 6, 1.0F, Color{255, 225, 225, 255});
+    DrawRectangleRoundedLinesEx(launcher, 0.18F, 6, 1.0F, Color{255, 225, 225, 255});
     DrawText("B", screenWidth - 45, 19, 27, RAYWHITE);
 
     if (menuOpen_) {
@@ -461,7 +461,7 @@ void Renderer::draw(
         const float panelY = 62.0F;
         const Rectangle panel{panelX, panelY, panelWidth, panelHeight};
         DrawRectangleRounded(panel, 0.035F, 8, Color{27, 34, 45, 248});
-        DrawRectangleRoundedLines(panel, 0.035F, 8, 1.0F, Color{116, 132, 151, 255});
+        DrawRectangleRoundedLinesEx(panel, 0.035F, 8, 1.0F, Color{116, 132, 151, 255});
         DrawText("BLOCKYARD", static_cast<int>(panelX + 16), static_cast<int>(panelY + 12), 20, RAYWHITE);
         DrawText("ESC / B to resume", static_cast<int>(panelX + 222), static_cast<int>(panelY + 16), 12, LIGHTGRAY);
 
