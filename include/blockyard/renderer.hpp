@@ -34,7 +34,7 @@ public:
     );
 
     // Process menu input before gameplay input so an open panel pauses movement.
-    void updateUi();
+    void updateUi(bool chatInputActive = false);
     [[nodiscard]] bool menuOpen() const noexcept { return menuOpen_; }
 
 private:
