@@ -26,7 +26,23 @@ namespace blockyard::identity {
     const std::string normalized = normalizeStableId(stableId);
     if (normalized.empty()) return {};
     constexpr std::size_t maximum = 8;
-    return normalized.substr(0, maximum);
+    return normalized.substr(normalized.size() > maximum ? normalized.size() - maximum : 0);
+}
+
+[[nodiscard]] inline std::string displayLabel(
+    std::string_view name,
+    bool duplicated,
+    std::string_view stableId,
+    int roomPlayerId,
+    bool localPlayer = false
+) {
+    std::string result(name.empty() ? "Player" : name);
+    if (!duplicated) return result;
+
+    const std::string shortId = shortLabel(stableId);
+    if (!shortId.empty()) return result + " (#" + shortId + ")";
+    if (localPlayer) return result + " (#local)";
+    return result + " (#room-" + std::to_string(roomPlayerId) + ")";
 }
 
 } // namespace blockyard::identity
