@@ -19,7 +19,7 @@ import kotlin.math.sin
  * [baseplate, ground RGB, map part count]
  * [map parts: position XYZ, dimensions WHD, Y rotation, RGB, shape]
  * [player: position XYZ, yaw, remote count]
- * [remote records: position XYZ, yaw, moving]
+ * [remote records: player ID, position XYZ, yaw, moving, RGB]
  */
 class BlockyardRendererView(context: Context) : GLSurfaceView(context) {
     private val sceneRenderer = BlockyardSceneRenderer()
@@ -45,6 +45,12 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
     private val avatarBuffer: FloatBuffer = ByteBuffer.allocateDirect(AVATAR_FLOATS * Float.SIZE_BYTES)
         .order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var avatarVertexCount = 0
+    private val remoteAvatarVertices = FloatArray(MAX_REMOTE_PLAYERS * AVATAR_FLOATS)
+    private val remoteAvatarBuffer: FloatBuffer = ByteBuffer
+        .allocateDirect(remoteAvatarVertices.size * Float.SIZE_BYTES)
+        .order(ByteOrder.nativeOrder()).asFloatBuffer()
+    private var remoteAvatarVertexCount = 0
+    private val remoteAvatars = LinkedHashMap<Int, RemoteAvatarState>()
 
     private var program = 0
     private var positionLocation = -1
@@ -133,6 +139,9 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
 
         readPlayer(scene, playerOffset)
         updateAvatarGeometry()
+        val declaredRemoteCount = scene[playerOffset + 4].toInt().coerceIn(0, MAX_REMOTE_PLAYERS)
+        val remoteOffset = playerOffset + PLAYER_TRAILER_FLOATS
+        updateRemoteAvatars(scene, remoteOffset, declaredRemoteCount)
         updateCamera()
 
         GLES20.glUseProgram(program)
@@ -155,6 +164,14 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
             avatarBuffer.position(3)
             GLES20.glVertexAttribPointer(colorLocation, 4, GLES20.GL_FLOAT, false, STRIDE_BYTES, avatarBuffer)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, avatarVertexCount)
+        }
+
+        if (remoteAvatarVertexCount > 0) {
+            remoteAvatarBuffer.position(0)
+            GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_FLOAT, false, STRIDE_BYTES, remoteAvatarBuffer)
+            remoteAvatarBuffer.position(3)
+            GLES20.glVertexAttribPointer(colorLocation, 4, GLES20.GL_FLOAT, false, STRIDE_BYTES, remoteAvatarBuffer)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, remoteAvatarVertexCount)
         }
         GLES20.glDisableVertexAttribArray(positionLocation)
         GLES20.glDisableVertexAttribArray(colorLocation)
@@ -179,6 +196,57 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
         playerY += (targetPlayerY - playerY) * blend
         playerZ += (targetPlayerZ - playerZ) * blend
         playerYaw += shortestAngle(targetPlayerYaw - playerYaw) * blend
+    }
+
+    private fun updateRemoteAvatars(scene: FloatArray, offset: Int, declaredCount: Int) {
+        val snapshots = RemotePlayerSnapshotReader.read(scene, offset, declaredCount)
+        val activeIds = HashSet<Int>(snapshots.size)
+        for (snapshot in snapshots) {
+            activeIds.add(snapshot.id)
+            val state = remoteAvatars.getOrPut(snapshot.id) { RemoteAvatarState(snapshot) }
+            state.setTarget(snapshot)
+        }
+        remoteAvatars.keys.retainAll(activeIds)
+
+        var cursor = 0
+        for (state in remoteAvatars.values.take(MAX_REMOTE_PLAYERS)) {
+            state.interpolate()
+            cursor = appendCube(
+                remoteAvatarVertices, cursor,
+                state.x, state.y + 1.35f, state.z,
+                1.25f, 1.55f, 0.62f, Math.toDegrees(state.yaw.toDouble()).toFloat(),
+                state.bodyColor
+            )
+            cursor = appendCube(
+                remoteAvatarVertices, cursor,
+                state.x, state.y + 2.35f, state.z,
+                0.82f, 0.82f, 0.82f, Math.toDegrees(state.yaw.toDouble()).toFloat(), YELLOW
+            )
+            cursor = appendCube(
+                remoteAvatarVertices, cursor,
+                state.x - 0.88f, state.y + 1.35f, state.z,
+                0.42f, 1.45f, 0.48f, Math.toDegrees(state.yaw.toDouble()).toFloat(), YELLOW
+            )
+            cursor = appendCube(
+                remoteAvatarVertices, cursor,
+                state.x + 0.88f, state.y + 1.35f, state.z,
+                0.42f, 1.45f, 0.48f, Math.toDegrees(state.yaw.toDouble()).toFloat(), YELLOW
+            )
+            cursor = appendCube(
+                remoteAvatarVertices, cursor,
+                state.x - 0.34f, state.y + 0.38f, state.z,
+                0.52f, 0.78f, 0.55f, Math.toDegrees(state.yaw.toDouble()).toFloat(), GREEN
+            )
+            cursor = appendCube(
+                remoteAvatarVertices, cursor,
+                state.x + 0.34f, state.y + 0.38f, state.z,
+                0.52f, 0.78f, 0.55f, Math.toDegrees(state.yaw.toDouble()).toFloat(), GREEN
+            )
+        }
+        remoteAvatarBuffer.clear()
+        remoteAvatarBuffer.put(remoteAvatarVertices, 0, cursor)
+        remoteAvatarBuffer.flip()
+        remoteAvatarVertexCount = cursor / FLOATS_PER_VERTEX
     }
 
     private fun updateCamera() {
@@ -357,6 +425,36 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
         return shader
     }
 
+    private class RemoteAvatarState(initial: RemotePlayerSnapshot) {
+        var x = initial.x
+        var y = initial.y
+        var z = initial.z
+        var yaw = initial.yaw
+        private var targetX = initial.x
+        private var targetY = initial.y
+        private var targetZ = initial.z
+        private var targetYaw = initial.yaw
+        val bodyColor = floatArrayOf(initial.red, initial.green, initial.blue, 1f)
+
+        fun setTarget(snapshot: RemotePlayerSnapshot) {
+            targetX = snapshot.x
+            targetY = snapshot.y
+            targetZ = snapshot.z
+            targetYaw = snapshot.yaw
+            bodyColor[0] = snapshot.red
+            bodyColor[1] = snapshot.green
+            bodyColor[2] = snapshot.blue
+        }
+
+        fun interpolate() {
+            val blend = 0.22f
+            x += (targetX - x) * blend
+            y += (targetY - y) * blend
+            z += (targetZ - z) * blend
+            yaw += shortestAngle(targetYaw - yaw) * blend
+        }
+    }
+
     private data class MapCollisionPart(
         val x: Float, val y: Float, val z: Float,
         val halfX: Float, val halfY: Float, val halfZ: Float
@@ -372,6 +470,7 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
         private const val PART_FLOATS = 11
         private const val PLAYER_TRAILER_FLOATS = 5
         private const val MAX_RENDERED_PARTS = 2048
+        private const val MAX_REMOTE_PLAYERS = 64
         private const val FLOATS_PER_VERTEX = 7
         private const val CUBE_FLOATS = 36 * FLOATS_PER_VERTEX
         private const val AVATAR_PARTS = 6
