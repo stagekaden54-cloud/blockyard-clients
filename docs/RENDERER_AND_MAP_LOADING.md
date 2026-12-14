@@ -56,3 +56,23 @@ The menu pauses local gameplay input. Keyboard users can use B / Escape and
 arrow keys; Xbox users can use B, A, and the D-pad. The roster scrolls with the
 mouse wheel or D-pad. Platform badges currently use readable text labels; branded
 platform artwork can be added when approved icon assets are available.
+
+
+## Platform identification (A1.5)
+
+- The local roster entry uses the platform compiled into this client rather
+  than a hardcoded Windows label.
+- Supported target macros cover Windows, Android, iOS, macOS, Linux, Xbox
+  (when the Xbox SDK defines its target macro), and PlayStation (when the
+  platform SDK defines its target macro).
+- Remote `platform` fields are treated as untrusted server-reported metadata.
+  The client only displays allowlisted platform names; arbitrary values become
+  `Unknown`.
+- The roster distinguishes local build-target detection from remote
+  server-reported labels. Neither a compile-time macro nor a client-supplied
+  string is cryptographic proof of a physical device.
+- Server-side authenticated platform claims and platform attestation are not
+  implemented by this client-only repository milestone. Android Play Integrity,
+  Apple App Attest, and official console identity services require separate
+  platform/backend integration and credentials. Until that work exists, remote
+  labels must never be presented as verified.
