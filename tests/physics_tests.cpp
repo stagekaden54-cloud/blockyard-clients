@@ -150,6 +150,7 @@ int main() {
     testHorizontalMovement();
     testCoinCollection();
     testLavaRespawn();
+    testFallBelowWorldRespawnsAndResetsMovementState();
     testJump();
     testCheckpoint();
     testTeleport();
