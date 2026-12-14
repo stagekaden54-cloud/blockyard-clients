@@ -42,6 +42,8 @@ private:
     Model cylinder_{};
     Camera3D camera_{};
     float cameraDistance_{18.0F};
+    float cameraYawOffset_{0.0F};
+    float cameraPitchDegrees_{18.0F};
     std::map<int, RemotePlayerVisual> remotePlayerVisuals_;
 };
 

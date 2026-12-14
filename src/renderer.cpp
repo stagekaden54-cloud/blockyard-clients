@@ -168,7 +168,20 @@ void Renderer::draw(
     bool chatInputActive,
     const std::string& chatDraft
 ) {
-    cameraDistance_ = std::clamp(cameraDistance_ - GetMouseWheelMove() * 2.0F, 10.0F, 36.0F);
+    cameraDistance_ = std::clamp(cameraDistance_ - GetMouseWheelMove() * 2.0F, 6.0F, 36.0F);
+
+    // Right-drag orbits the desktop camera without rotating the character.
+    // Ignore camera gestures while chat is capturing keyboard/mouse focus.
+    if (!chatInputActive && IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
+        const Vector2 mouseDelta = GetMouseDelta();
+        constexpr float mouseSensitivity = 0.22F;
+        cameraYawOffset_ -= mouseDelta.x * mouseSensitivity * DEG2RAD;
+        cameraPitchDegrees_ = std::clamp(
+            cameraPitchDegrees_ - mouseDelta.y * mouseSensitivity,
+            8.0F,
+            72.0F
+        );
+    }
 
     // Smooth remote snapshots at render frequency rather than displaying each
     // 15-20 Hz network update as an immediate position jump.
@@ -213,16 +226,18 @@ void Renderer::draw(
         else ++it;
     }
 
-    const float yaw = static_cast<float>(player.yaw);
+    const float yaw = static_cast<float>(player.yaw) + cameraYawOffset_;
+    const float pitch = cameraPitchDegrees_ * DEG2RAD;
+    const float horizontalDistance = cameraDistance_ * std::cos(pitch);
     const Vector3 target{
         static_cast<float>(player.x),
         static_cast<float>(player.y + 1.2),
         static_cast<float>(player.z)
     };
     const Vector3 desiredPosition{
-        static_cast<float>(player.x) - std::sin(yaw) * cameraDistance_,
-        static_cast<float>(player.y + 3.5),
-        static_cast<float>(player.z) - std::cos(yaw) * cameraDistance_
+        static_cast<float>(player.x) - std::sin(yaw) * horizontalDistance,
+        static_cast<float>(player.y + 1.2) + cameraDistance_ * std::sin(pitch),
+        static_cast<float>(player.z) - std::cos(yaw) * horizontalDistance
     };
     const float cameraBlend = std::clamp(deltaSeconds * 8.0F, 0.0F, 1.0F);
     camera_.target = Vector3Lerp(camera_.target, target, cameraBlend);
@@ -251,7 +266,7 @@ void Renderer::draw(
     EndMode3D();
 
     DrawFPS(16, 16);
-    DrawText("WASD move | SPACE jump | Mouse wheel camera distance",
+    DrawText("WASD move | SPACE jump | Hold right mouse + drag to orbit | Wheel to zoom",
              16, GetScreenHeight() - 30, 16, DARKGRAY);
     DrawText(TextFormat("Map parts: %i", static_cast<int>(map.parts.size())),
              16, 42, 18, DARKGRAY);
