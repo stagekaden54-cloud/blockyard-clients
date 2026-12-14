@@ -138,7 +138,7 @@ int main(int argc, char** argv) {
 
         while (!WindowShouldClose()) {
             const float frameTime = std::min(GetFrameTime(), 0.1F);
-            renderer.updateUi();
+            renderer.updateUi(chatInputActive);
             const bool chatAvailable = session.chatAvailable();
             bool blockGameplayInput = chatInputActive || renderer.menuOpen();
 
