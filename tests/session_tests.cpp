@@ -18,6 +18,9 @@ public:
     std::string joinedName;
     std::string lastChat;
     int stateMessages{0};
+    double lastStateX{0.0}, lastStateY{0.0}, lastStateZ{0.0};
+    double lastStateAnimation{0.0};
+    bool lastStateFlying{false};
 
     [[nodiscard]] bool sendJoin(const std::string& name) override {
         joinedName = name;
@@ -25,14 +28,19 @@ public:
     }
 
     [[nodiscard]] bool sendState(
+        double x,
+        double y,
+        double z,
         double,
-        double,
-        double,
-        double,
-        double,
-        bool
+        double animation,
+        bool flying
     ) override {
         ++stateMessages;
+        lastStateX = x;
+        lastStateY = y;
+        lastStateZ = z;
+        lastStateAnimation = animation;
+        lastStateFlying = flying;
         return true;
     }
 
@@ -408,6 +416,7 @@ int main() {
     testStableIdentitySurvivesReconnectWhenServerReissuesIt();
     testAuthoritativeRosterSnapshotsAndMembershipEvents();
     testReconnectStatusAndWelcomeRosterDeduplication();
+    testFallRespawnUsesServerSpawnAndPublishesImmediately();
     testChatAndMapEventsStayInSharedRuntime();
     std::cout << "All Blockyard shared runtime tests passed.\n";
     return 0;
