@@ -1,6 +1,7 @@
 #include "blockyard/renderer.hpp"
 #include "blockyard/camera_collision.hpp"
 #include "blockyard/gamepad_input.hpp"
+#include "blockyard/platform_identity.hpp"
 
 #include <raymath.h>
 
@@ -483,8 +484,10 @@ void Renderer::draw(
         if (activeMenuTab_ == 0) {
             DrawText(TextFormat("PLAYERS  (%i)", static_cast<int>(remotePlayers.size() + 1)),
                      contentX, contentY, 16, RAYWHITE);
-            DrawText("PLATFORM", static_cast<int>(panelX + panelWidth - 112.0F),
+            DrawText("PLATFORM*", static_cast<int>(panelX + panelWidth - 112.0F),
                      contentY + 24, 10, LIGHTGRAY);
+            DrawText("Local: build-target detected | Remote: server-reported",
+                     contentX, contentY + 26, 9, LIGHTGRAY);
             const int rowTop = contentY + 44;
             const int rowHeight = 34;
             const int visibleRows = std::max(1, static_cast<int>((panelHeight - 166.0F) / 34.0F));
@@ -500,7 +503,7 @@ void Renderer::draw(
                 std::string platform;
                 if (index == 0) {
                     name = playerName + " (You)";
-                    platform = "WINDOWS";
+                    platform = std::string(platform::currentName());
                 } else {
                     const RemotePlayer& entry = remotePlayers[static_cast<std::size_t>(index - 1)];
                     name = entry.name.empty() ? "Player" : entry.name;
