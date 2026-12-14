@@ -37,6 +37,9 @@ class MainActivity : Activity() {
     private var lastStatusNanos = 0L
     private var lastSceneNanos = 0L
     private var jumpPending = false
+    private var cameraTouchPointerId = MotionEvent.INVALID_POINTER_ID
+    private var lastCameraTouchX = 0f
+    private var lastCameraTouchY = 0f
 
     private val updateLoop = object : Runnable {
         override fun run() {
@@ -71,8 +74,9 @@ class MainActivity : Activity() {
         transport = AndroidWebSocketTransport()
         nativeHandle = nativeCreate(transport, "Android")
         rendererView = BlockyardRendererView(this).apply {
-            contentDescription = "Blockyard 3D map"
+            contentDescription = "Blockyard 3D map. Drag to orbit the camera."
             minimumHeight = dp(180)
+            setOnTouchListener { _, event -> handleCameraTouch(event) }
         }
         val title = TextView(this).apply { text = "BLOCKYARD"; textSize = 28f; gravity = Gravity.CENTER }
         val subtitle = TextView(this).apply { text = "Android multiplayer networking"; textSize = 16f; gravity = Gravity.CENTER }
@@ -182,6 +186,48 @@ class MainActivity : Activity() {
             nativeHandle = 0L
         }
         super.onDestroy()
+    }
+
+    private fun handleCameraTouch(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                cameraTouchPointerId = event.getPointerId(0)
+                lastCameraTouchX = event.x
+                lastCameraTouchY = event.y
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val index = event.findPointerIndex(cameraTouchPointerId)
+                if (index >= 0) {
+                    val x = event.getX(index)
+                    val y = event.getY(index)
+                    val density = resources.displayMetrics.density.coerceAtLeast(1f)
+                    rendererView.addCameraLookDelta(
+                        (x - lastCameraTouchX) / density,
+                        (y - lastCameraTouchY) / density
+                    )
+                    lastCameraTouchX = x
+                    lastCameraTouchY = y
+                }
+                return true
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                if (event.getPointerId(event.actionIndex) == cameraTouchPointerId) {
+                    val replacement = if (event.actionIndex == 0) 1 else 0
+                    if (replacement < event.pointerCount) {
+                        cameraTouchPointerId = event.getPointerId(replacement)
+                        lastCameraTouchX = event.getX(replacement)
+                        lastCameraTouchY = event.getY(replacement)
+                    } else cameraTouchPointerId = MotionEvent.INVALID_POINTER_ID
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                cameraTouchPointerId = MotionEvent.INVALID_POINTER_ID
+                return true
+            }
+        }
+        return true
     }
 
     private fun matchWidth(): LinearLayout.LayoutParams =

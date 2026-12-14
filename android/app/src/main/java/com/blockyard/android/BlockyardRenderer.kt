@@ -34,6 +34,10 @@ class BlockyardRendererView(context: Context) : GLSurfaceView(context) {
     fun updateScene(snapshot: FloatArray) {
         sceneRenderer.updateScene(snapshot)
     }
+
+    fun addCameraLookDelta(deltaX: Float, deltaY: Float) {
+        queueEvent { sceneRenderer.addCameraLookDelta(deltaX, deltaY) }
+    }
 }
 
 private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
@@ -72,7 +76,12 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
     private var cameraY = 0f
     private var cameraZ = 0f
     private var cameraInitialized = false
+    private val cameraLook = CameraLookController()
     private var mapParts = emptyList<MapCollisionPart>()
+
+    fun addCameraLookDelta(deltaX: Float, deltaY: Float) {
+        cameraLook.addDrag(deltaX, deltaY)
+    }
 
     fun updateScene(snapshot: FloatArray) {
         pendingScene = snapshot.copyOf()
@@ -253,10 +262,13 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
         val focusX = playerX
         val focusY = playerY + AVATAR_HEIGHT * 0.72f
         val focusZ = playerZ
-        val distance = cameraDistance(focusX, focusY, focusZ, playerYaw)
-        val desiredX = focusX - sin(playerYaw.toDouble()).toFloat() * distance
-        val desiredY = focusY + 4.0f
-        val desiredZ = focusZ - cos(playerYaw.toDouble()).toFloat() * distance
+        val cameraYaw = playerYaw + cameraLook.yawOffset
+        val pitch = cameraLook.pitchRadians
+        val distance = cameraDistance(focusX, focusY, focusZ, cameraYaw, pitch)
+        val horizontalDistance = distance * cos(pitch.toDouble()).toFloat()
+        val desiredX = focusX - sin(cameraYaw.toDouble()).toFloat() * horizontalDistance
+        val desiredY = focusY + sin(pitch.toDouble()).toFloat() * distance
+        val desiredZ = focusZ - cos(cameraYaw.toDouble()).toFloat() * horizontalDistance
 
         if (!cameraInitialized) {
             cameraX = desiredX
@@ -278,13 +290,14 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
      * Samples the camera boom against map-part AABBs. Rotated parts use a
      * conservative world-space bound, keeping the camera outside solid blocks.
      */
-    private fun cameraDistance(fx: Float, fy: Float, fz: Float, yaw: Float): Float {
+    private fun cameraDistance(fx: Float, fy: Float, fz: Float, yaw: Float, pitch: Float): Float {
         val desiredDistance = CAMERA_DISTANCE
+        val horizontalDistance = desiredDistance * cos(pitch.toDouble()).toFloat()
         val backX = -sin(yaw.toDouble()).toFloat()
         val backZ = -cos(yaw.toDouble()).toFloat()
-        val endX = fx + backX * desiredDistance
-        val endY = fy + CAMERA_HEIGHT
-        val endZ = fz + backZ * desiredDistance
+        val endX = fx + backX * horizontalDistance
+        val endY = fy + sin(pitch.toDouble()).toFloat() * desiredDistance
+        val endZ = fz + backZ * horizontalDistance
         var allowed = desiredDistance
         for (step in 1..CAMERA_SAMPLES) {
             val t = step.toFloat() / CAMERA_SAMPLES
