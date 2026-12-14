@@ -63,6 +63,7 @@ namespace {
         result.z = position.at("z").get<double>();
         result.rotationY = value.value("rotY", 0.0);
         result.moving = value.value("anim", 0.0) > 0.0;
+        result.platform = value.value("platform", std::string("Unknown"));
 
         if (!std::isfinite(result.x) || !std::isfinite(result.y) ||
             !std::isfinite(result.z) || !std::isfinite(result.rotationY)) {
@@ -72,7 +73,6 @@ namespace {
         if (requireIdentity) {
             result.name = value.value("name", std::string("Player"));
             result.color = value.value("color", std::string("#3696d2"));
-            result.platform = value.value("platform", std::string("Unknown"));
         }
         return true;
     } catch (const nlohmann::json::exception&) {
