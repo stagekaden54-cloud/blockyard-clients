@@ -278,6 +278,7 @@ void GameSession::processNetworkEvents() {
             const bool wasInRoom = joinedRoom_;
             joinedRoom_ = false;
             ownPlayerId_ = -1;
+            playerIdentityId_.clear();
             remotePlayers_.clear();
             jumpPending_ = false;
             networkAccumulator_ = 0.0;
@@ -297,6 +298,7 @@ void GameSession::processNetworkEvents() {
             networkStatus_ = event.detail.empty() ? "Disconnected" : event.detail;
             joinedRoom_ = false;
             ownPlayerId_ = -1;
+            playerIdentityId_.clear();
             remotePlayers_.clear();
             jumpPending_ = false;
             if (wasInRoom) {
