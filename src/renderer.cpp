@@ -159,7 +159,8 @@ Renderer::~Renderer() {
     if (cylinder_.meshCount > 0) UnloadModel(cylinder_);
 }
 
-void Renderer::updateUi() {
+void Renderer::updateUi(bool chatInputActive) {
+    if (chatInputActive && !menuOpen_) return;
     const int screenWidth = GetScreenWidth();
     const Vector2 mouse = GetMousePosition();
     const Rectangle launcher{static_cast<float>(screenWidth - 58), 14.0F, 42.0F, 38.0F};
