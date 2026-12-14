@@ -204,7 +204,8 @@ int main(int argc, char** argv) {
                 session.chatAvailable(),
                 chatInputActive,
                 chatDraft,
-                playerName
+                playerName,
+                session.playerIdentityId()
             );
         }
     } catch (const std::exception& error) {
