@@ -36,3 +36,23 @@ ctest --test-dir out/build/windows-msvc-x64 -C Release --output-on-failure
 ```
 
 The executable is an early native client, not a release-ready distribution.
+
+
+## Windows in-game menu (A1.4)
+
+The native Windows client has a compact red **B** launcher in the upper-right corner.
+It opens a three-tab overlay:
+
+- **Players:** scrollable room roster, including the local Windows player. Remote
+  platform labels are read from the optional `platform` field in player snapshots
+  (`Windows`, `Android`, `iOS`, `Xbox`, or `PlayStation`). Older servers that
+  do not send the field display `Unknown` rather than guessing.
+- **Settings:** camera sensitivity and Low / Medium / High graphics presets.
+  The presets adjust grid detail and the frame cap (30 / 60 / 120 FPS); actual
+  frame rate remains subject to display refresh and VSync.
+- **Controls:** keyboard/mouse and Xbox controller reference.
+
+The menu pauses local gameplay input. Keyboard users can use B / Escape and
+arrow keys; Xbox users can use B, A, and the D-pad. The roster scrolls with the
+mouse wheel or D-pad. Platform badges currently use readable text labels; branded
+platform artwork can be added when approved icon assets are available.
