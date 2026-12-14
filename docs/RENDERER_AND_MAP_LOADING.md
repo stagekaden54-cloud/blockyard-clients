@@ -76,3 +76,13 @@ platform artwork can be added when approved icon assets are available.
   Apple App Attest, and official console identity services require separate
   platform/backend integration and credentials. Until that work exists, remote
   labels must never be presented as verified.
+
+
+## Player fall recovery (A1.9)
+
+Players who fall below the existing world kill plane are returned to their
+current respawn point. The initial point comes from the room welcome spawn;
+touching a checkpoint updates the respawn point. Respawn clears vertical
+velocity, grounded state, facing direction, and teleport lock, and stops
+remaining movement input for that simulation step. The session immediately
+sends the new position and idle state to the multiplayer server when connected.
