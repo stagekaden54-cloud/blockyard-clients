@@ -72,6 +72,7 @@ namespace {
         if (requireIdentity) {
             result.name = value.value("name", std::string("Player"));
             result.color = value.value("color", std::string("#3696d2"));
+            result.platform = value.value("platform", std::string("Unknown"));
         }
         return true;
     } catch (const nlohmann::json::exception&) {
@@ -347,9 +348,11 @@ void GameSession::processNetworkEvents() {
                         if (found != remotePlayers_.end()) {
                             remote.name = found->second.name;
                             remote.color = found->second.color;
+                            remote.platform = found->second.platform;
                         } else {
                             remote.name = "Player";
                             remote.color = "#3696d2";
+                            remote.platform = "Unknown";
                         }
                         remotePlayers_[remote.id] = std::move(remote);
                     }
