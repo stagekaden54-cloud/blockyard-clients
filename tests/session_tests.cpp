@@ -1,5 +1,4 @@
 #include "blockyard/session.hpp"
-#include "blockyard/player_identity.hpp"
 
 #include <cassert>
 #include <deque>
@@ -140,7 +139,6 @@ void testConnectionWelcomePlayersAndCorrection() {
     assert(session.remotePlayers().front().name == "MobileBuilder");
     assert(session.remotePlayers().front().identityStable);
     assert(session.remotePlayers().front().identityId == "user-remote-77");
-    assert(session.playerIdentityId().empty());
 
     const nlohmann::json rejected{
         {"accepted", false},
@@ -160,21 +158,48 @@ void testConnectionWelcomePlayersAndCorrection() {
     assert(session.networkStatus() == "Position corrected by server");
 }
 
-void testPlayerIdentityHelpersAndDuplicateNames() {
-    using blockyard::identity::displayLabel;
-    using blockyard::identity::normalizeStableId;
+void testStableIdentitySurvivesReconnectWhenServerReissuesIt() {
+    FakeTransport transport;
+    transport.connectionState = network::ConnectionState::Connected;
+    GameSession session(makeStarterMap(), transport, "Builder");
 
-    assert(normalizeStableId("user-123") == "user-123");
-    assert(normalizeStableId("bad id").empty());
-    assert(normalizeStableId("mail@example.com").empty());
-    assert(normalizeStableId(std::string(65, 'a')).empty());
+    const auto welcome = [] {
+        return nlohmann::json{
+            {"id", 9},
+            {"userId", "stable-account-9"},
+            {"world", {{"baseplate", true}}},
+            {"blocks", nlohmann::json::array()},
+            {"players", nlohmann::json::array()}
+        };
+    };
 
-    const std::string first = displayLabel("Builder", true, "account-a1", 12);
-    const std::string second = displayLabel("Builder", true, "account-b2", 13);
-    assert(first == "Builder (#account-)");
-    assert(second == "Builder (#account-)");
-    assert(displayLabel("Builder", true, "", 12) == "Builder (#room-12)");
-    assert(displayLabel("Builder", false, "account-a1", 12) == "Builder");
+    transport.push({network::NetworkEventType::Connected, std::nullopt, "Connected"});
+    session.update(0.0, InputState{});
+    transport.push({
+        network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::Welcome, welcome()),
+        {}
+    });
+    session.update(0.0, InputState{});
+    assert(session.playerIdentityId() == "stable-account-9");
+
+    transport.push({network::NetworkEventType::Reconnecting, std::nullopt, "Retry"});
+    session.update(0.0, InputState{});
+    assert(session.playerIdentityId().empty());
+
+    transport.push({
+        network::NetworkEventType::Connected,
+        std::nullopt,
+        "Connection restored"
+    });
+    session.update(0.0, InputState{});
+    transport.push({
+        network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::Welcome, welcome()),
+        {}
+    });
+    session.update(0.0, InputState{});
+    assert(session.playerIdentityId() == "stable-account-9");
 }
 
 void testChatAndMapEventsStayInSharedRuntime() {
@@ -240,7 +265,7 @@ void testChatAndMapEventsStayInSharedRuntime() {
 int main() {
     testPlatformNeutralMovementAndInputBlocking();
     testConnectionWelcomePlayersAndCorrection();
-    testPlayerIdentityHelpersAndDuplicateNames();
+    testStableIdentitySurvivesReconnectWhenServerReissuesIt();
     testChatAndMapEventsStayInSharedRuntime();
     std::cout << "All Blockyard shared runtime tests passed.\n";
     return 0;
