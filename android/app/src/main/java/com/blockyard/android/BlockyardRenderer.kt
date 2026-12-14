@@ -77,7 +77,7 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
     private var cameraZ = 0f
     private var cameraInitialized = false
     private val cameraLook = CameraLookController()
-    private var mapParts = emptyList<MapCollisionPart>()
+    private var mapParts = emptyList<CameraCollisionBounds>()
 
     fun addCameraLookDelta(deltaX: Float, deltaY: Float) {
         cameraLook.addDrag(deltaX, deltaY)
@@ -265,6 +265,7 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
         val cameraYaw = playerYaw + cameraLook.yawOffset
         val pitch = cameraLook.pitchRadians
         val distance = cameraDistance(focusX, focusY, focusZ, cameraYaw, pitch)
+        val cameraObstructed = distance < CAMERA_DISTANCE - CAMERA_DISTANCE_EPSILON
         val horizontalDistance = distance * cos(pitch.toDouble()).toFloat()
         val desiredX = focusX - sin(cameraYaw.toDouble()).toFloat() * horizontalDistance
         val desiredY = focusY + sin(pitch.toDouble()).toFloat() * distance
@@ -275,6 +276,12 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
             cameraY = desiredY
             cameraZ = desiredZ
             cameraInitialized = true
+        } else if (cameraObstructed) {
+            // Pull inward immediately when a wall blocks the boom; smoothing this
+            // transition would leave the camera on the far side of the obstacle.
+            cameraX = desiredX
+            cameraY = desiredY
+            cameraZ = desiredZ
         } else {
             cameraX += (desiredX - cameraX) * CAMERA_SMOOTHING
             cameraY += (desiredY - cameraY) * CAMERA_SMOOTHING
@@ -287,29 +294,21 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
     }
 
     /**
-     * Samples the camera boom against map-part AABBs. Rotated parts use a
-     * conservative world-space bound, keeping the camera outside solid blocks.
+     * Finds the first obstruction along the complete camera boom. The solver
+     * uses swept segment/AABB tests, so thin parts cannot be skipped between
+     * discrete samples.
      */
     private fun cameraDistance(fx: Float, fy: Float, fz: Float, yaw: Float, pitch: Float): Float {
-        val desiredDistance = CAMERA_DISTANCE
-        val horizontalDistance = desiredDistance * cos(pitch.toDouble()).toFloat()
+        val horizontalDistance = CAMERA_DISTANCE * cos(pitch.toDouble()).toFloat()
         val backX = -sin(yaw.toDouble()).toFloat()
         val backZ = -cos(yaw.toDouble()).toFloat()
         val endX = fx + backX * horizontalDistance
-        val endY = fy + sin(pitch.toDouble()).toFloat() * desiredDistance
+        val endY = fy + sin(pitch.toDouble()).toFloat() * CAMERA_DISTANCE
         val endZ = fz + backZ * horizontalDistance
-        var allowed = desiredDistance
-        for (step in 1..CAMERA_SAMPLES) {
-            val t = step.toFloat() / CAMERA_SAMPLES
-            val px = fx + (endX - fx) * t
-            val py = fy + (endY - fy) * t
-            val pz = fz + (endZ - fz) * t
-            if (mapParts.any { it.contains(px, py, pz, CAMERA_CLEARANCE) }) {
-                allowed = (desiredDistance * t - CAMERA_CLEARANCE).coerceAtLeast(MIN_CAMERA_DISTANCE)
-                break
-            }
-        }
-        return allowed
+        val hitFraction = CameraCollisionSolver.firstHitFraction(
+            fx, fy, fz, endX, endY, endZ, mapParts, CAMERA_CLEARANCE
+        ) ?: return CAMERA_DISTANCE
+        return (CAMERA_DISTANCE * hitFraction).coerceAtLeast(MIN_CAMERA_DISTANCE)
     }
 
     private fun updateAvatarGeometry() {
@@ -369,8 +368,8 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
         mapVertexCount = cursor / FLOATS_PER_VERTEX
     }
 
-    private fun readCollisionParts(scene: FloatArray, count: Int): List<MapCollisionPart> {
-        val result = ArrayList<MapCollisionPart>(count)
+    private fun readCollisionParts(scene: FloatArray, count: Int): List<CameraCollisionBounds> {
+        val result = ArrayList<CameraCollisionBounds>(count)
         for (index in 0 until count) {
             val offset = HEADER_FLOATS + index * PART_FLOATS
             val width = scene[offset + 3].coerceAtLeast(0.1f)
@@ -378,11 +377,16 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
             val radians = Math.toRadians(scene[offset + 6].toDouble())
             val cosine = cos(radians).toFloat()
             val sine = sin(radians).toFloat()
+            // Rotated parts are conservatively enclosed by a world-space AABB.
             val halfX = (kotlin.math.abs(cosine) * width + kotlin.math.abs(sine) * depth) * 0.5f
             val halfZ = (kotlin.math.abs(sine) * width + kotlin.math.abs(cosine) * depth) * 0.5f
-            result.add(MapCollisionPart(
-                scene[offset], scene[offset + 1], scene[offset + 2],
-                halfX, scene[offset + 4] * 0.5f, halfZ
+            val x = scene[offset]
+            val y = scene[offset + 1]
+            val z = scene[offset + 2]
+            val halfY = scene[offset + 4].coerceAtLeast(0.1f) * 0.5f
+            result.add(CameraCollisionBounds(
+                x - halfX, y - halfY, z - halfZ,
+                x + halfX, y + halfY, z + halfZ
             ))
         }
         return result
@@ -475,15 +479,7 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
         }
     }
 
-    private data class MapCollisionPart(
-        val x: Float, val y: Float, val z: Float,
-        val halfX: Float, val halfY: Float, val halfZ: Float
-    ) {
-        fun contains(px: Float, py: Float, pz: Float, padding: Float): Boolean =
-            px >= x - halfX - padding && px <= x + halfX + padding &&
-            py >= y - halfY - padding && py <= y + halfY + padding &&
-            pz >= z - halfZ - padding && pz <= z + halfZ + padding
-    }
+
 
     companion object {
         private const val HEADER_FLOATS = 5
@@ -499,8 +495,8 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
         private const val CAMERA_DISTANCE = 9f
         private const val CAMERA_HEIGHT = 4f
         private const val CAMERA_SMOOTHING = 0.16f
-        private const val CAMERA_SAMPLES = 24
         private const val CAMERA_CLEARANCE = 0.35f
+        private const val CAMERA_DISTANCE_EPSILON = 0.001f
         private const val MIN_CAMERA_DISTANCE = 1.8f
         private const val AVATAR_HEIGHT = 2.75f
         private val BLUE = floatArrayOf(0.15f, 0.35f, 0.85f, 1f)
