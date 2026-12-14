@@ -178,3 +178,30 @@ responsible for authenticating accounts, assigning room-session IDs, and
 broadcasting complete, correctly ordered membership snapshots and events.
 The client does not independently verify server honesty or provide transport
 authentication beyond the existing secure WebSocket connection.
+
+
+## Connection reliability and reconnect state (A1.8)
+
+The Windows/shared runtime exposes concise connection states: `Joining`,
+`Connected`, `Reconnecting` (including retry count and estimated wait when
+provided by the transport), and `Disconnected`. Detailed terminal-close
+reasons are retained as system chat notices instead of replacing the stable
+status label.
+
+When the transport reports a restored connection, the session sends the
+original room join request again. Until a fresh `welcome` arrives, chat and
+room-state transmission remain disabled and the previous remote roster is
+cleared. The welcome snapshot is rebuilt into a new roster; the local player
+ID and duplicate remote room IDs are ignored, preventing duplicate roster rows
+after reconnects.
+
+Native IXWebSocket and Android OkHttp adapters already implement automatic
+retries with exponential delays capped at 15 seconds. This milestone adds
+shared-session regression coverage for reconnect state transitions, room
+rejoining, roster reset/rebuild, terminal disconnects, and duplicate IDs in a
+welcome snapshot. Retry attempts are not capped by this delay policy; terminal
+application close codes remain non-retryable.
+
+The client can only rejoin a public room using its current display-name join
+flow. Persistent authenticated account restoration is a backend/authentication
+prerequisite and is not claimed by this client milestone.

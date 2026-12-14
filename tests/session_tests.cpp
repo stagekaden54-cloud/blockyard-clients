@@ -330,6 +330,76 @@ void testAuthoritativeRosterSnapshotsAndMembershipEvents() {
     assert(session.remotePlayers().size() == 1);
 }
 
+
+void testReconnectStatusAndWelcomeRosterDeduplication() {
+    FakeTransport transport;
+    transport.connectionState = network::ConnectionState::Connected;
+    GameSession session(makeStarterMap(), transport, "Builder");
+
+    transport.push({network::NetworkEventType::Connected, std::nullopt, "Connected"});
+    session.update(0.0, InputState{});
+    assert(session.networkStatus() == "Joining");
+    assert(transport.joinedName == "Builder");
+
+    const auto welcome = [] {
+        return nlohmann::json{
+            {"id", 10},
+            {"userId", "stable-local"},
+            {"world", {{"baseplate", true}}},
+            {"blocks", nlohmann::json::array()},
+            {"players", nlohmann::json::array({
+                nlohmann::json{{"id", 10}, {"name", "Builder"},
+                    {"pos", {{"x", 0.0}, {"y", 1.0}, {"z", 0.0}}}},
+                nlohmann::json{{"id", 11}, {"name", "Alex"},
+                    {"pos", {{"x", 1.0}, {"y", 1.0}, {"z", 0.0}}}},
+                nlohmann::json{{"id", 11}, {"name", "Duplicate Alex"},
+                    {"pos", {{"x", 2.0}, {"y", 1.0}, {"z", 0.0}}}}
+            })}
+        };
+    };
+
+    transport.push({network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::Welcome, welcome()), {}});
+    session.update(0.0, InputState{});
+    assert(session.joinedRoom());
+    assert(session.networkStatus() == "Connected");
+    assert(session.remotePlayers().size() == 1);
+    assert(session.remotePlayers().front().id == 11);
+    assert(session.remotePlayers().front().name == "Alex");
+
+    transport.connectionState = network::ConnectionState::Reconnecting;
+    transport.push({network::NetworkEventType::Reconnecting, std::nullopt,
+        "Temporary network loss", 2, 2000});
+    session.update(0.0, InputState{});
+    assert(!session.joinedRoom());
+    assert(!session.chatAvailable());
+    assert(session.remotePlayers().empty());
+    assert(session.networkStatus().find("Reconnecting (attempt 2") == 0);
+
+    transport.connectionState = network::ConnectionState::Connected;
+    transport.push({network::NetworkEventType::Connected, std::nullopt,
+        "Connection restored; rejoining room."});
+    session.update(0.0, InputState{});
+    assert(transport.joinedName == "Builder");
+    assert(session.networkStatus() == "Reconnected; rejoining room");
+
+    transport.push({network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::Welcome, welcome()), {}});
+    session.update(0.0, InputState{});
+    assert(session.joinedRoom());
+    assert(session.networkStatus() == "Connected");
+    assert(session.remotePlayers().size() == 1);
+
+    transport.connectionState = network::ConnectionState::Disconnected;
+    transport.push({network::NetworkEventType::Disconnected, std::nullopt,
+        "Server closed the room connection (4004)", 0, 0});
+    session.update(0.0, InputState{});
+    assert(!session.joinedRoom());
+    assert(!session.chatAvailable());
+    assert(session.remotePlayers().empty());
+    assert(session.networkStatus() == "Disconnected");
+}
+
 } // namespace
 
 int main() {
@@ -337,6 +407,7 @@ int main() {
     testConnectionWelcomePlayersAndCorrection();
     testStableIdentitySurvivesReconnectWhenServerReissuesIt();
     testAuthoritativeRosterSnapshotsAndMembershipEvents();
+    testReconnectStatusAndWelcomeRosterDeduplication();
     testChatAndMapEventsStayInSharedRuntime();
     std::cout << "All Blockyard shared runtime tests passed.\n";
     return 0;
