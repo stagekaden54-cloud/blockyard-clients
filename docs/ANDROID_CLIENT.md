@@ -69,3 +69,10 @@ The snapshot record is now:
 The movement flag is retained for future animation work; this milestone renders
 the stable block avatar and smooths its transform. A real-device multiplayer
 visual test remains required.
+
+
+## A5.5 — touch-controlled orbit camera
+
+The Android renderer accepts single-finger drag gestures over the 3D viewport. Horizontal movement orbits the camera around the local player; vertical movement adjusts camera elevation. The camera remains in third-person follow mode and continues smoothing its position while the player moves.
+
+Touch input is handled by the renderer view, independently of the movement joystick and jump button below it. The active pointer is tracked across multi-touch pointer changes, and camera elevation is clamped to keep the view above the horizon. Camera look changes only the view; it does not rotate or steer the player character. A real-device usability test remains required.
