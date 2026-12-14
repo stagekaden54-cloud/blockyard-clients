@@ -76,3 +76,16 @@ visual test remains required.
 The Android renderer accepts single-finger drag gestures over the 3D viewport. Horizontal movement orbits the camera around the local player; vertical movement adjusts camera elevation. The camera remains in third-person follow mode and continues smoothing its position while the player moves.
 
 Touch input is handled by the renderer view, independently of the movement joystick and jump button below it. The active pointer is tracked across multi-touch pointer changes, and camera elevation is clamped to keep the view above the horizon. Camera look changes only the view; it does not rotate or steer the player character. A real-device usability test remains required.
+
+
+## A5.6 — swept camera collision
+
+The camera boom now uses continuous segment-versus-expanded-AABB intersection
+instead of discrete point samples. This prevents thin map parts from being
+skipped between sample positions and applies a clearance radius around each
+obstacle. Rotated parts remain conservatively represented by enclosing
+world-space AABBs. When an obstruction is detected, the camera retracts
+immediately to the safe boom distance; unobstructed camera movement retains
+the existing smoothing. Unit tests cover thin obstacles, clearance, misses,
+starting inside an obstacle, and non-finite input. A real-device test remains
+required around rotated parts, dense geometry, and narrow passages.
