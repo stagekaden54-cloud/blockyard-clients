@@ -49,3 +49,23 @@ parts use an enclosing axis-aligned bound, and camera sampling is discrete.
 A real-device visual test is still required, especially around narrow gaps,
 sloped parts, and dense geometry. Remote avatar rendering, camera look input,
 and more exact camera collision are follow-up work.
+
+## A5.4 — remote player avatars
+
+The JNI scene snapshot now exports each remote player's stable runtime ID,
+position, yaw, movement flag, and RGB color. The record is bounded to 64
+players and validated on the Kotlin side before it reaches rendering.
+
+The Android OpenGL ES renderer builds six-part block avatars for remote players,
+uses the server-provided player color for each torso, and interpolates position
+and yaw on the GL thread between scene snapshots. Remote avatar state is keyed
+by player ID and removed when that player leaves the current snapshot. Remote
+geometry is submitted as one batched draw call after the map and local avatar.
+
+The snapshot record is now:
+- Local player trailer: position XYZ, yaw, remote-player count.
+- Remote player record: player ID, position XYZ, yaw, movement flag, RGB.
+
+The movement flag is retained for future animation work; this milestone renders
+the stable block avatar and smooths its transform. A real-device multiplayer
+visual test remains required.
