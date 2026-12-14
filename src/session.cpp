@@ -1,4 +1,5 @@
 #include "blockyard/session.hpp"
+#include "blockyard/platform_identity.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -63,7 +64,9 @@ namespace {
         result.z = position.at("z").get<double>();
         result.rotationY = value.value("rotY", 0.0);
         result.moving = value.value("anim", 0.0) > 0.0;
-        result.platform = value.value("platform", std::string("Unknown"));
+        result.platform = platform::normalizeReported(
+            value.value("platform", std::string("Unknown"))
+        );
 
         if (!std::isfinite(result.x) || !std::isfinite(result.y) ||
             !std::isfinite(result.z) || !std::isfinite(result.rotationY)) {
