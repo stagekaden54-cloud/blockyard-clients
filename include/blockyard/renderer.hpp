@@ -30,7 +30,8 @@ public:
         bool chatAvailable = false,
         bool chatInputActive = false,
         const std::string& chatDraft = {},
-        const std::string& playerName = "Builder"
+        const std::string& playerName = "Builder",
+        const std::string& playerIdentityId = {}
     );
 
     // Process menu input before gameplay input so an open panel pauses movement.
