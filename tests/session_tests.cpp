@@ -1,4 +1,5 @@
 #include "blockyard/session.hpp"
+#include "blockyard/player_identity.hpp"
 
 #include <cassert>
 #include <deque>
@@ -108,13 +109,15 @@ void testConnectionWelcomePlayersAndCorrection() {
 
     const nlohmann::json welcome{
         {"id", 42},
+        {"userId", "account-kaden-opaque"},
         {"world", {{"baseplate", true}, {"ground", "#5a8f4e"}}},
         {"blocks", nlohmann::json::array()},
         {"spawn", {{"x", 5.0}, {"y", 2.0}, {"z", 6.0}}},
         {"players", nlohmann::json::array({
             nlohmann::json{
                 {"id", 77},
-                {"name", "RemoteBuilder"},
+                {"name", "MobileBuilder"},
+                {"userId", "user-remote-77"},
                 {"color", "#3696d2"},
                 {"pos", {{"x", 8.0}, {"y", 2.0}, {"z", 6.0}}}
             }
@@ -132,8 +135,12 @@ void testConnectionWelcomePlayersAndCorrection() {
     assert(session.player().x == 5.0);
     assert(session.player().y == 2.0);
     assert(session.player().z == 6.0);
+    assert(session.playerIdentityId() == "account-kaden-opaque");
     assert(session.remotePlayers().size() == 1);
-    assert(session.remotePlayers().front().name == "RemoteBuilder");
+    assert(session.remotePlayers().front().name == "MobileBuilder");
+    assert(session.remotePlayers().front().identityStable);
+    assert(session.remotePlayers().front().identityId == "user-remote-77");
+    assert(session.playerIdentityId().empty());
 
     const nlohmann::json rejected{
         {"accepted", false},
@@ -151,6 +158,23 @@ void testConnectionWelcomePlayersAndCorrection() {
     assert(session.player().z == 4.0);
     assert(session.player().yaw == 0.5);
     assert(session.networkStatus() == "Position corrected by server");
+}
+
+void testPlayerIdentityHelpersAndDuplicateNames() {
+    using blockyard::identity::displayLabel;
+    using blockyard::identity::normalizeStableId;
+
+    assert(normalizeStableId("user-123") == "user-123");
+    assert(normalizeStableId("bad id").empty());
+    assert(normalizeStableId("mail@example.com").empty());
+    assert(normalizeStableId(std::string(65, 'a')).empty());
+
+    const std::string first = displayLabel("Builder", true, "account-a1", 12);
+    const std::string second = displayLabel("Builder", true, "account-b2", 13);
+    assert(first == "Builder (#account-)");
+    assert(second == "Builder (#account-)");
+    assert(displayLabel("Builder", true, "", 12) == "Builder (#room-12)");
+    assert(displayLabel("Builder", false, "account-a1", 12) == "Builder");
 }
 
 void testChatAndMapEventsStayInSharedRuntime() {
@@ -216,6 +240,7 @@ void testChatAndMapEventsStayInSharedRuntime() {
 int main() {
     testPlatformNeutralMovementAndInputBlocking();
     testConnectionWelcomePlayersAndCorrection();
+    testPlayerIdentityHelpersAndDuplicateNames();
     testChatAndMapEventsStayInSharedRuntime();
     std::cout << "All Blockyard shared runtime tests passed.\n";
     return 0;
