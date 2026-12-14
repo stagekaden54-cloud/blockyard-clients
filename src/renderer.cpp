@@ -196,10 +196,18 @@ void Renderer::updateUi() {
 
     if (controller) {
         if (IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_LEFT)) {
-            activeMenuTab_ = std::max(0, activeMenuTab_ - 1);
+            if (activeMenuTab_ == 1 && selectedMenuItem_ == 0)
+                cameraSensitivity_ = std::max(0.05F, cameraSensitivity_ - 0.05F);
+            else if (activeMenuTab_ == 1 && selectedMenuItem_ == 1)
+                graphicsQuality_ = std::max(0, graphicsQuality_ - 1);
+            else activeMenuTab_ = std::max(0, activeMenuTab_ - 1);
         }
         if (IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_RIGHT)) {
-            activeMenuTab_ = std::min(2, activeMenuTab_ + 1);
+            if (activeMenuTab_ == 1 && selectedMenuItem_ == 0)
+                cameraSensitivity_ = std::min(1.0F, cameraSensitivity_ + 0.05F);
+            else if (activeMenuTab_ == 1 && selectedMenuItem_ == 1)
+                graphicsQuality_ = std::min(2, graphicsQuality_ + 1);
+            else activeMenuTab_ = std::min(2, activeMenuTab_ + 1);
         }
         if (IsGamepadButtonPressed(0, GAMEPAD_BUTTON_LEFT_FACE_UP)) {
             if (activeMenuTab_ == 0) playerListScroll_ = std::max(0.0F, playerListScroll_ - 1.0F);
@@ -443,7 +451,7 @@ void Renderer::draw(
     const int screenWidth = GetScreenWidth();
     const Rectangle launcher{static_cast<float>(screenWidth - 58), 14.0F, 42.0F, 38.0F};
     DrawRectangleRounded(launcher, 0.18F, 6, Color{190, 35, 42, 255});
-    DrawRectangleRoundedLines(launcher, 0.18F, 6, Color{255, 225, 225, 255});
+    DrawRectangleRoundedLines(launcher, 0.18F, 6, 1.0F, Color{255, 225, 225, 255});
     DrawText("B", screenWidth - 45, 19, 27, RAYWHITE);
 
     if (menuOpen_) {
@@ -453,7 +461,7 @@ void Renderer::draw(
         const float panelY = 62.0F;
         const Rectangle panel{panelX, panelY, panelWidth, panelHeight};
         DrawRectangleRounded(panel, 0.035F, 8, Color{27, 34, 45, 248});
-        DrawRectangleRoundedLines(panel, 0.035F, 8, Color{116, 132, 151, 255});
+        DrawRectangleRoundedLines(panel, 0.035F, 8, 1.0F, Color{116, 132, 151, 255});
         DrawText("BLOCKYARD", static_cast<int>(panelX + 16), static_cast<int>(panelY + 12), 20, RAYWHITE);
         DrawText("ESC / B to resume", static_cast<int>(panelX + 222), static_cast<int>(panelY + 16), 12, LIGHTGRAY);
 
