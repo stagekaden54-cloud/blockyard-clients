@@ -171,19 +171,35 @@ void GameSession::update(double frameDeltaSeconds, const InputState& input) {
         ? std::clamp(input.directionZ, -1.0, 1.0) : 0.0;
 
     constexpr double fixedStep = 1.0 / 60.0;
+    bool respawnedThisFrame = false;
     while (physicsAccumulator_ >= fixedStep) {
         const game::Input stepInput{
-            .directionX = directionX,
-            .directionZ = directionZ,
-            .jump = jumpPending_
+            .directionX = respawnedThisFrame ? 0.0 : directionX,
+            .directionZ = respawnedThisFrame ? 0.0 : directionZ,
+            .jump = !respawnedThisFrame && jumpPending_
         };
-        (void)game::stepPlayer(player_, world_, stepInput, fixedStep);
+        const game::StepEvents events =
+            game::stepPlayer(player_, world_, stepInput, fixedStep);
         jumpPending_ = false;
         physicsAccumulator_ -= fixedStep;
+        if (events.died) {
+            respawnedThisFrame = true;
+            physicsAccumulator_ = 0.0;
+            addChatLine({"System", "You respawned at your current checkpoint.", true});
+            break;
+        }
     }
 
-    if (joinedRoom_ &&
-        transport_.state() == network::ConnectionState::Connected &&
+    const bool canSendState = joinedRoom_ &&
+        transport_.state() == network::ConnectionState::Connected;
+    if (respawnedThisFrame && canSendState) {
+        // Publish the spawn position immediately so the server never receives
+        // a delayed pre-respawn position from the normal 15 Hz update path.
+        (void)transport_.sendState(
+            player_.x, player_.y, player_.z, player_.yaw, 0.0, false
+        );
+        networkAccumulator_ = 0.0;
+    } else if (canSendState &&
         networkAccumulator_ >= 1.0 / 15.0) {
         const double movement = std::hypot(directionX, directionZ);
         (void)transport_.sendState(
@@ -335,7 +351,10 @@ void GameSession::processNetworkEvents() {
                     const auto& spawn = payload.at("spawn");
                     if (spawn.contains("x") && spawn.contains("y") && spawn.contains("z") &&
                         spawn.at("x").is_number() && spawn.at("y").is_number() &&
-                        spawn.at("z").is_number()) {
+                        spawn.at("z").is_number() &&
+                        std::isfinite(spawn.at("x").get<double>()) &&
+                        std::isfinite(spawn.at("y").get<double>()) &&
+                        std::isfinite(spawn.at("z").get<double>())) {
                         player_.x = spawn.at("x").get<double>();
                         player_.y = spawn.at("y").get<double>();
                         player_.z = spawn.at("z").get<double>();
@@ -343,6 +362,9 @@ void GameSession::processNetworkEvents() {
                         roomSpawn_ = player_.respawn;
                         world_.spawn = roomSpawn_;
                         player_.verticalVelocity = 0.0;
+                        player_.yaw = 0.0;
+                        player_.onGround = false;
+                        player_.teleportLock = -1;
                     }
                 }
 

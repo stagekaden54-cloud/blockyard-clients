@@ -18,6 +18,9 @@ public:
     std::string joinedName;
     std::string lastChat;
     int stateMessages{0};
+    double lastStateX{0.0}, lastStateY{0.0}, lastStateZ{0.0};
+    double lastStateAnimation{0.0};
+    bool lastStateFlying{false};
 
     [[nodiscard]] bool sendJoin(const std::string& name) override {
         joinedName = name;
@@ -25,14 +28,19 @@ public:
     }
 
     [[nodiscard]] bool sendState(
+        double x,
+        double y,
+        double z,
         double,
-        double,
-        double,
-        double,
-        double,
-        bool
+        double animation,
+        bool flying
     ) override {
         ++stateMessages;
+        lastStateX = x;
+        lastStateY = y;
+        lastStateZ = z;
+        lastStateAnimation = animation;
+        lastStateFlying = flying;
         return true;
     }
 
@@ -400,6 +408,53 @@ void testReconnectStatusAndWelcomeRosterDeduplication() {
     assert(session.networkStatus() == "Disconnected");
 }
 
+
+void testFallRespawnUsesServerSpawnAndPublishesImmediately() {
+    FakeTransport transport;
+    transport.connectionState = network::ConnectionState::Connected;
+    BlockyardMap emptyWorld;
+    emptyWorld.baseplate = false;
+    GameSession session(emptyWorld, transport, "Faller");
+
+    transport.push({network::NetworkEventType::Connected, std::nullopt,
+        "WebSocket connection opened."});
+    session.update(0.0, InputState{});
+
+    const nlohmann::json welcome{
+        {"id", 7},
+        {"world", {{"baseplate", false}}},
+        {"blocks", nlohmann::json::array()},
+        {"spawn", {{"x", 5.0}, {"y", 3.0}, {"z", 6.0}}},
+        {"players", nlohmann::json::array()}
+    };
+    transport.push({network::NetworkEventType::Message,
+        makeMessage(network::ServerMessageType::Welcome, welcome), {}});
+    session.update(0.0, InputState{});
+    assert(session.joinedRoom());
+    assert(session.player().x == 5.0);
+    assert(session.player().y == 3.0);
+    assert(session.player().z == 6.0);
+
+    const int sendsBeforeFall = transport.stateMessages;
+    for (int frame = 0; frame < 240 && session.player().deaths == 0; ++frame) {
+        session.update(1.0 / 60.0, InputState{});
+    }
+
+    assert(session.player().deaths == 1);
+    assert(std::abs(session.player().x - 5.0) < 1e-9);
+    assert(std::abs(session.player().y - 3.0) < 1e-9);
+    assert(std::abs(session.player().z - 6.0) < 1e-9);
+    assert(transport.stateMessages > sendsBeforeFall);
+    assert(std::abs(transport.lastStateX - 5.0) < 1e-9);
+    assert(std::abs(transport.lastStateY - 3.0) < 1e-9);
+    assert(std::abs(transport.lastStateZ - 6.0) < 1e-9);
+    assert(transport.lastStateAnimation == 0.0);
+    assert(!transport.lastStateFlying);
+    assert(!session.chatMessages().empty());
+    assert(session.chatMessages().back().text ==
+        "You respawned at your current checkpoint.");
+}
+
 } // namespace
 
 int main() {
@@ -408,6 +463,7 @@ int main() {
     testStableIdentitySurvivesReconnectWhenServerReissuesIt();
     testAuthoritativeRosterSnapshotsAndMembershipEvents();
     testReconnectStatusAndWelcomeRosterDeduplication();
+    testFallRespawnUsesServerSpawnAndPublishesImmediately();
     testChatAndMapEventsStayInSharedRuntime();
     std::cout << "All Blockyard shared runtime tests passed.\n";
     return 0;
