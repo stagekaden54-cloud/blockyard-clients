@@ -1,4 +1,5 @@
 #include "blockyard/input.hpp"
+#include "blockyard/gamepad_input.hpp"
 #include "blockyard/map.hpp"
 #include "blockyard/network/client.hpp"
 #include "blockyard/renderer.hpp"
@@ -166,11 +167,18 @@ int main(int argc, char** argv) {
 
             blockyard::InputState input;
             if (!blockGameplayInput) {
-                input.directionX = (IsKeyDown(KEY_D) ? 1.0 : 0.0) -
-                                   (IsKeyDown(KEY_A) ? 1.0 : 0.0);
-                input.directionZ = (IsKeyDown(KEY_W) ? 1.0 : 0.0) -
-                                   (IsKeyDown(KEY_S) ? 1.0 : 0.0);
-                input.jumpPressed = IsKeyPressed(KEY_SPACE);
+                const bool controllerConnected = IsGamepadAvailable(0);
+                const float stickX = controllerConnected
+                    ? GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_X) : 0.0F;
+                const float stickY = controllerConnected
+                    ? GetGamepadAxisMovement(0, GAMEPAD_AXIS_LEFT_Y) : 0.0F;
+                input.directionX = blockyard::input::combineAxis(
+                    IsKeyDown(KEY_D), IsKeyDown(KEY_A), stickX);
+                input.directionZ = blockyard::input::combineAxis(
+                    IsKeyDown(KEY_W), IsKeyDown(KEY_S), -stickY);
+                input.jumpPressed = IsKeyPressed(KEY_SPACE) ||
+                    (controllerConnected &&
+                     IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN));
             } else {
                 input.gameplayEnabled = false;
             }
