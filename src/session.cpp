@@ -272,7 +272,8 @@ void GameSession::processNetworkEvents() {
                 addChatLine({"System", "Connection restored. Rejoining room...", true});
             }
             if (!transport_.sendJoin(playerName_)) {
-                networkStatus_ = "Join send failed";
+                networkStatus_ = "Disconnected";
+                addChatLine({"System", "Could not send the room join request.", true});
             }
         } else if (event.type == network::NetworkEventType::Reconnecting) {
             const bool wasInRoom = joinedRoom_;
@@ -295,14 +296,18 @@ void GameSession::processNetworkEvents() {
             }
         } else if (event.type == network::NetworkEventType::Disconnected) {
             const bool wasInRoom = joinedRoom_;
-            networkStatus_ = event.detail.empty() ? "Disconnected" : event.detail;
+            networkStatus_ = "Disconnected";
             joinedRoom_ = false;
             ownPlayerId_ = -1;
             playerIdentityId_.clear();
             remotePlayers_.clear();
             jumpPending_ = false;
+            networkAccumulator_ = 0.0;
             if (wasInRoom) {
                 addChatLine({"System", "Disconnected from the room.", true});
+            }
+            if (!event.detail.empty()) {
+                addChatLine({"System", event.detail, true});
             }
         } else if (event.type == network::NetworkEventType::Error) {
             networkStatus_ = "Network error";
@@ -341,15 +346,19 @@ void GameSession::processNetworkEvents() {
                     }
                 }
 
-                remotePlayers_.clear();
+                std::map<int, RemotePlayer> welcomePlayers;
                 if (payload.contains("players") && payload.at("players").is_array()) {
                     for (const auto& item : payload.at("players")) {
                         RemotePlayer remote;
-                        if (readRemotePlayer(item, remote, true)) {
-                            remotePlayers_[remote.id] = std::move(remote);
+                        if (!readRemotePlayer(item, remote, true) ||
+                            remote.id == ownPlayerId_ ||
+                            welcomePlayers.contains(remote.id)) {
+                            continue;
                         }
+                        welcomePlayers.emplace(remote.id, std::move(remote));
                     }
                 }
+                remotePlayers_ = std::move(welcomePlayers);
                 joinedRoom_ = true;
                 break;
             }
