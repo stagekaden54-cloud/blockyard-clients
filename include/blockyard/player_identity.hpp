@@ -26,7 +26,7 @@ namespace blockyard::identity {
     const std::string normalized = normalizeStableId(stableId);
     if (normalized.empty()) return {};
     constexpr std::size_t maximum = 8;
-    return normalized.substr(normalized.size() > maximum ? normalized.size() - maximum : 0);
+    return normalized.substr(0, maximum);
 }
 
 [[nodiscard]] inline std::string displayLabel(
