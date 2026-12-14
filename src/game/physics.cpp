@@ -108,6 +108,9 @@ void respawn(Player& player) {
     player.y = player.respawn[1];
     player.z = player.respawn[2];
     player.verticalVelocity = 0.0;
+    player.yaw = 0.0;
+    player.onGround = false;
+    player.teleportLock = -1;
     ++player.deaths;
 }
 
@@ -328,6 +331,9 @@ StepEvents stepPlayer(Player& player, const World& world, const Input& input, do
         const double dt = std::min(remaining, kSubstep);
         remaining -= dt;
         substep(player, world, input, dt, events);
+        // A death ends this simulation step. Do not apply the same frame's
+        // remaining movement input to the freshly respawned character.
+        if (events.died) break;
     }
     return events;
 }
