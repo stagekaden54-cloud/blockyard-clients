@@ -6,7 +6,7 @@
 - Loads validated Blockyard v1 JSON maps and the built-in starter map.
 - Renders the baseplate, grid, blocks, local player, and interpolated remote players.
 - Displays gameplay statistics, connection status, remote-player count, and room chat.
-- Supports keyboard movement, jumping, mouse-wheel zoom, and right-mouse-drag camera orbit.
+- Supports keyboard movement, jumping, mouse-wheel zoom, and right-mouse-drag camera orbit.\n- Supports Xbox-compatible gamepads: left stick movement, A-button jump, and right stick camera orbit, with an analog dead zone. Keyboard and mouse remain available.
 - Camera orbit is independent of character rotation; vertical orbit is clamped to keep the camera above the ground.
 - Chat input suppresses camera drag so text entry does not unexpectedly move the view.
 
@@ -19,7 +19,7 @@ a separate, server-side feature.
 
 ## Current limitations
 
-- Wedge parts currently render as cube placeholders.
+- Wedge parts currently render as cube placeholders.\n- The current Windows client has no in-game menu screens yet; controller menu navigation will be added alongside the first native menus.
 - Windows camera collision now sweeps the camera boom against conservative world-space bounds for map parts. Rotated parts use enclosing AABBs; collision retracts immediately while unobstructed camera motion remains smoothed. Physical Windows testing is still required.
 - The client needs hands-on testing on a Windows PC before it can be considered a tester release.
 - Native authentication handoff and secure credential exchange remain separate backend work.
