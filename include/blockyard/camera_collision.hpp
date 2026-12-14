@@ -46,6 +46,8 @@ struct Aabb final { Vec3 minimum; Vec3 maximum; };
     for (std::size_t i = 0; i < count; ++i) {
         nearest = std::min(nearest, firstHitFraction(target, desired, boxes[i], clearance));
     }
+    // Preserve the exact desired position when no obstacle intersects the boom.
+    if (nearest >= 1.0F) return desired;
     const float fraction = std::max(0.0F, nearest - 0.015F);
     return {
         target.x + (desired.x - target.x) * fraction,
