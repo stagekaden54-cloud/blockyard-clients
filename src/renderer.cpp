@@ -1,5 +1,6 @@
 #include "blockyard/renderer.hpp"
 #include "blockyard/camera_collision.hpp"
+#include "blockyard/gamepad_input.hpp"
 
 #include <raymath.h>
 
@@ -183,6 +184,21 @@ void Renderer::draw(
             72.0F
         );
     }
+    // The right stick orbits the camera; mouse and controller can both be used.
+    if (!chatInputActive && IsGamepadAvailable(0)) {
+        const float stickX = input::applyAxisDeadzone(
+            GetGamepadAxisMovement(0, GAMEPAD_AXIS_RIGHT_X));
+        const float stickY = input::applyAxisDeadzone(
+            GetGamepadAxisMovement(0, GAMEPAD_AXIS_RIGHT_Y));
+        constexpr float cameraTurnSpeed = 2.2F;
+        constexpr float cameraPitchSpeed = 75.0F;
+        cameraYawOffset_ -= stickX * cameraTurnSpeed * deltaSeconds;
+        cameraPitchDegrees_ = std::clamp(
+            cameraPitchDegrees_ - stickY * cameraPitchSpeed * deltaSeconds,
+            8.0F,
+            72.0F
+        );
+    }
 
     // Smooth remote snapshots at render frequency rather than displaying each
     // 15-20 Hz network update as an immediate position jump.
@@ -296,8 +312,14 @@ void Renderer::draw(
     EndMode3D();
 
     DrawFPS(16, 16);
-    DrawText("WASD move | SPACE jump | Hold right mouse + drag to orbit | Wheel to zoom",
-             16, GetScreenHeight() - 30, 16, DARKGRAY);
+    const bool controllerConnected = IsGamepadAvailable(0);
+    DrawText(controllerConnected
+        ? "WASD / Left Stick move | SPACE / A jump | Right Stick camera | Mouse wheel zoom"
+        : "WASD move | SPACE jump | Hold right mouse + drag to orbit | Wheel to zoom",
+        16, GetScreenHeight() - 30, 16, DARKGRAY);
+    if (controllerConnected) {
+        DrawText("Controller connected", GetScreenWidth() - 190, 16, 16, DARKGREEN);
+    }
     DrawText(TextFormat("Map parts: %i", static_cast<int>(map.parts.size())),
              16, 42, 18, DARKGRAY);
     DrawText(TextFormat("Coins: %i   Deaths: %i   Wins: %i",
