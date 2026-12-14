@@ -163,6 +163,11 @@ if(BUILD_TESTING)
     target_compile_features(blockyard-physics-tests PRIVATE cxx_std_20)
     add_test(NAME blockyard-physics COMMAND blockyard-physics-tests)
 
+    add_executable(blockyard-platform-identity-tests tests/platform_identity_tests.cpp)
+    target_include_directories(blockyard-platform-identity-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_features(blockyard-platform-identity-tests PRIVATE cxx_std_20)
+    add_test(NAME blockyard-platform-identity COMMAND blockyard-platform-identity-tests)
+
     add_executable(blockyard-gamepad-input-tests tests/gamepad_input_tests.cpp)
     target_include_directories(blockyard-gamepad-input-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_features(blockyard-gamepad-input-tests PRIVATE cxx_std_20)
