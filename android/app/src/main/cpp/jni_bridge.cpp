@@ -345,7 +345,7 @@ Java_com_blockyard_android_MainActivity_nativeScene(
     const auto remotes = native->session.remotePlayers();
     const std::size_t count = std::min(map.parts.size(), maximumRenderedParts);
     const std::size_t remoteCount = std::min<std::size_t>(remotes.size(), 64);
-    constexpr std::size_t valuesPerRemote = 5;
+    constexpr std::size_t valuesPerRemote = 9;
     const std::size_t playerOffset = headerSize + count * valuesPerPart;
     const std::size_t remoteOffset = playerOffset + playerTrailerSize;
     std::vector<jfloat> snapshot(remoteOffset + remoteCount * valuesPerRemote, 0.0F);
@@ -385,11 +385,16 @@ Java_com_blockyard_android_MainActivity_nativeScene(
     for (std::size_t index = 0; index < remoteCount; ++index) {
         const auto& remote = remotes[index];
         const std::size_t offset = remoteOffset + index * valuesPerRemote;
-        snapshot[offset] = static_cast<jfloat>(remote.x);
-        snapshot[offset + 1] = static_cast<jfloat>(remote.y);
-        snapshot[offset + 2] = static_cast<jfloat>(remote.z);
-        snapshot[offset + 3] = static_cast<jfloat>(remote.rotationY);
-        snapshot[offset + 4] = remote.moving ? 1.0F : 0.0F;
+        const auto remoteColor = colorFromHex(remote.color);
+        snapshot[offset] = static_cast<jfloat>(remote.id);
+        snapshot[offset + 1] = static_cast<jfloat>(remote.x);
+        snapshot[offset + 2] = static_cast<jfloat>(remote.y);
+        snapshot[offset + 3] = static_cast<jfloat>(remote.z);
+        snapshot[offset + 4] = static_cast<jfloat>(remote.rotationY);
+        snapshot[offset + 5] = remote.moving ? 1.0F : 0.0F;
+        snapshot[offset + 6] = remoteColor[0];
+        snapshot[offset + 7] = remoteColor[1];
+        snapshot[offset + 8] = remoteColor[2];
     }
 
     jfloatArray result = environment->NewFloatArray(static_cast<jsize>(snapshot.size()));
