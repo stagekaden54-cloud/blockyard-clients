@@ -168,24 +168,26 @@ void Renderer::draw(
     const std::vector<ChatMessageLine>& chatMessages,
     bool chatAvailable,
     bool chatInputActive,
-    const std::string& chatDraft
+    const std::string& chatDraft,
+    const std::string& playerName
 ) {
-    cameraDistance_ = std::clamp(cameraDistance_ - GetMouseWheelMove() * 2.0F, 6.0F, 36.0F);
+    if (!menuOpen_) {
+        cameraDistance_ = std::clamp(cameraDistance_ - GetMouseWheelMove() * 2.0F, 6.0F, 36.0F);
+    }
 
     // Right-drag orbits the desktop camera without rotating the character.
     // Ignore camera gestures while chat is capturing keyboard/mouse focus.
-    if (!chatInputActive && IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
+    if (!chatInputActive && !menuOpen_ && IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
         const Vector2 mouseDelta = GetMouseDelta();
-        constexpr float mouseSensitivity = 0.22F;
-        cameraYawOffset_ -= mouseDelta.x * mouseSensitivity * DEG2RAD;
+        cameraYawOffset_ -= mouseDelta.x * cameraSensitivity_ * DEG2RAD;
         cameraPitchDegrees_ = std::clamp(
-            cameraPitchDegrees_ - mouseDelta.y * mouseSensitivity,
+            cameraPitchDegrees_ - mouseDelta.y * cameraSensitivity_,
             8.0F,
             72.0F
         );
     }
     // The right stick orbits the camera; mouse and controller can both be used.
-    if (!chatInputActive && IsGamepadAvailable(0)) {
+    if (!chatInputActive && !menuOpen_ && IsGamepadAvailable(0)) {
         const float stickX = input::applyAxisDeadzone(
             GetGamepadAxisMovement(0, GAMEPAD_AXIS_RIGHT_X));
         const float stickY = input::applyAxisDeadzone(
@@ -329,6 +331,111 @@ void Renderer::draw(
                         networkStatus.c_str(), static_cast<int>(remotePlayers.size())),
              16, 90, 18, DARKGRAY);
     drawChatPanel(chatMessages, chatAvailable, chatInputActive, chatDraft);
+
+    // Compact Blockyard menu launcher, anchored in the upper-right corner.
+    const int screenWidth = GetScreenWidth();
+    const Rectangle launcher{static_cast<float>(screenWidth - 58), 14.0F, 42.0F, 38.0F};
+    DrawRectangleRounded(launcher, 0.18F, 6, Color{190, 35, 42, 255});
+    DrawRectangleRoundedLines(launcher, 0.18F, 6, Color{255, 225, 225, 255});
+    DrawText("B", screenWidth - 45, 19, 27, RAYWHITE);
+
+    if (menuOpen_) {
+        const float panelWidth = 390.0F;
+        const float panelHeight = std::min(470.0F, static_cast<float>(GetScreenHeight()) - 36.0F);
+        const float panelX = static_cast<float>(screenWidth) - panelWidth - 16.0F;
+        const float panelY = 62.0F;
+        const Rectangle panel{panelX, panelY, panelWidth, panelHeight};
+        DrawRectangleRounded(panel, 0.035F, 8, Color{27, 34, 45, 248});
+        DrawRectangleRoundedLines(panel, 0.035F, 8, Color{116, 132, 151, 255});
+        DrawText("BLOCKYARD", static_cast<int>(panelX + 16), static_cast<int>(panelY + 12), 20, RAYWHITE);
+        DrawText("ESC / B to resume", static_cast<int>(panelX + 222), static_cast<int>(panelY + 16), 12, LIGHTGRAY);
+
+        const char* tabNames[] = {"PLAYERS", "SETTINGS", "CONTROLS"};
+        const float tabWidth = (panelWidth - 24.0F) / 3.0F;
+        for (int tab = 0; tab < 3; ++tab) {
+            const Rectangle tabRect{panelX + 12.0F + tabWidth * static_cast<float>(tab),
+                                    panelY + 44.0F, tabWidth - 3.0F, 34.0F};
+            DrawRectangleRounded(tabRect, 0.12F, 5,
+                activeMenuTab_ == tab ? Color{177, 43, 49, 255} : Color{54, 65, 80, 255});
+            DrawText(tabNames[tab], static_cast<int>(tabRect.x + 8.0F),
+                     static_cast<int>(tabRect.y + 10.0F), 13, RAYWHITE);
+        }
+        const int contentY = static_cast<int>(panelY + 94.0F);
+        const int contentX = static_cast<int>(panelX + 16.0F);
+        const int contentWidth = static_cast<int>(panelWidth - 32.0F);
+
+        if (activeMenuTab_ == 0) {
+            DrawText(TextFormat("PLAYERS  (%i)", static_cast<int>(remotePlayers.size() + 1)),
+                     contentX, contentY, 16, RAYWHITE);
+            DrawText("PLATFORM", static_cast<int>(panelX + panelWidth - 112.0F),
+                     contentY + 24, 10, LIGHTGRAY);
+            const int rowTop = contentY + 44;
+            const int rowHeight = 34;
+            const int visibleRows = std::max(1, static_cast<int>((panelHeight - 166.0F) / 34.0F));
+            const int totalRows = static_cast<int>(remotePlayers.size() + 1);
+            const int maxScroll = std::max(0, totalRows - visibleRows);
+            const int firstRow = std::clamp(static_cast<int>(playerListScroll_), 0, maxScroll);
+            for (int row = 0; row < visibleRows && firstRow + row < totalRows; ++row) {
+                const int index = firstRow + row;
+                const int y = rowTop + row * rowHeight;
+                DrawRectangle(contentX, y, contentWidth, rowHeight - 2,
+                              (index % 2 == 0) ? Color{42, 52, 66, 255} : Color{34, 43, 56, 255});
+                std::string name;
+                std::string platform;
+                if (index == 0) {
+                    name = playerName + " (You)";
+                    platform = "WINDOWS";
+                } else {
+                    const RemotePlayer& entry = remotePlayers[static_cast<std::size_t>(index - 1)];
+                    name = entry.name.empty() ? "Player" : entry.name;
+                    platform = entry.platform.empty() ? "UNKNOWN" : entry.platform;
+                    std::transform(platform.begin(), platform.end(), platform.begin(),
+                        [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
+                }
+                if (name.size() > 25) name.resize(22), name += "...";
+                DrawText(name.c_str(), contentX + 10, y + 8, 14, RAYWHITE);
+                const int badgeX = static_cast<int>(panelX + panelWidth - 112.0F);
+                DrawRectangleRounded(Rectangle{static_cast<float>(badgeX), static_cast<float>(y + 5),
+                                                94.0F, 22.0F}, 0.2F, 5,
+                                     Color{68, 82, 101, 255});
+                if (platform.size() > 12) platform.resize(12);
+                DrawText(platform.c_str(), badgeX + 7, y + 10, 10, SKYBLUE);
+            }
+            if (totalRows > visibleRows) {
+                DrawText("Scroll to see everyone", contentX, static_cast<int>(panelY + panelHeight - 24.0F),
+                         11, LIGHTGRAY);
+            }
+        } else if (activeMenuTab_ == 1) {
+            DrawText("CAMERA SENSITIVITY", contentX, contentY + 8, 14, RAYWHITE);
+            DrawText(TextFormat("%.2fx", cameraSensitivity_ / 0.22F),
+                     contentX + 270, contentY + 8, 14, SKYBLUE);
+            const Rectangle sensitivityBar{static_cast<float>(contentX), static_cast<float>(contentY + 42),
+                                           static_cast<float>(contentWidth), 12.0F};
+            DrawRectangleRounded(sensitivityBar, 0.4F, 6, Color{65, 77, 94, 255});
+            DrawRectangleRounded(Rectangle{sensitivityBar.x, sensitivityBar.y,
+                sensitivityBar.width * ((cameraSensitivity_ - 0.05F) / 0.95F), 12.0F},
+                0.4F, 6, Color{206, 62, 68, 255});
+            DrawText("GRAPHICS QUALITY", contentX, contentY + 90, 14, RAYWHITE);
+            const char* qualityNames[] = {"LOW", "MEDIUM", "HIGH"};
+            DrawText(TextFormat("<   %s   >", qualityNames[graphicsQuality_]),
+                     contentX, contentY + 120, 20, SKYBLUE);
+            DrawText("Low: reduced grid detail / 30 FPS cap", contentX, contentY + 174, 12, LIGHTGRAY);
+            DrawText("Medium: standard detail / 60 FPS cap", contentX, contentY + 194, 12, LIGHTGRAY);
+            DrawText("High: full detail / 120 FPS cap", contentX, contentY + 214, 12, LIGHTGRAY);
+        } else {
+            DrawText("KEYBOARD + MOUSE", contentX, contentY + 8, 15, RAYWHITE);
+            DrawText("W A S D     Move", contentX, contentY + 38, 14, LIGHTGRAY);
+            DrawText("SPACE       Jump", contentX, contentY + 62, 14, LIGHTGRAY);
+            DrawText("Right mouse + drag   Look around", contentX, contentY + 86, 13, LIGHTGRAY);
+            DrawText("Mouse wheel           Zoom camera", contentX, contentY + 110, 13, LIGHTGRAY);
+            DrawLine(contentX, contentY + 146, contentX + contentWidth, contentY + 146, Fade(WHITE, 0.25F));
+            DrawText("XBOX CONTROLLER", contentX, contentY + 164, 15, RAYWHITE);
+            DrawText("Left stick       Move", contentX, contentY + 194, 14, LIGHTGRAY);
+            DrawText("A                Jump", contentX, contentY + 218, 14, LIGHTGRAY);
+            DrawText("Right stick      Look around", contentX, contentY + 242, 14, LIGHTGRAY);
+            DrawText("B                Close this panel", contentX, contentY + 266, 14, LIGHTGRAY);
+        }
+    }
     EndDrawing();
 }
 
