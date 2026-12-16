@@ -409,6 +409,47 @@ void testReconnectStatusAndWelcomeRosterDeduplication() {
 }
 
 
+void testCheckpointActivationNotifiesPlayerAndUpdatesRespawnPoint() {
+    FakeTransport transport;
+    BlockyardMap map;
+    MapPart spawn;
+    spawn.kind = "spawn";
+    spawn.x = 10.0F;
+    spawn.y = 0.5F;
+    spawn.z = 0.0F;
+    spawn.width = 4.0F;
+    spawn.height = 1.0F;
+    spawn.depth = 4.0F;
+    MapPart checkpoint;
+    checkpoint.kind = "checkpoint";
+    checkpoint.x = 0.0F;
+    checkpoint.y = 0.5F;
+    checkpoint.z = 0.0F;
+    checkpoint.width = 4.0F;
+    checkpoint.height = 1.0F;
+    checkpoint.depth = 4.0F;
+    map.parts = {spawn, checkpoint};
+
+    GameSession session(map, transport, "CheckpointTester");
+    for (int frame = 0; frame < 90; ++frame) {
+        session.update(1.0 / 60.0, InputState{.directionX = -1.0});
+    }
+
+    assert(std::abs(session.player().respawn[0]) < 1e-6);
+    assert(std::abs(session.player().respawn[1] - 1.05) < 1e-6);
+    assert(std::abs(session.player().respawn[2]) < 1e-6);
+
+    const auto messages = session.chatMessages();
+    int activationMessages = 0;
+    for (const auto& message : messages) {
+        if (message.text == "Checkpoint activated. You will respawn here.") {
+            ++activationMessages;
+            assert(message.system);
+        }
+    }
+    assert(activationMessages == 1);
+}
+
 void testFallRespawnUsesServerSpawnAndPublishesImmediately() {
     FakeTransport transport;
     transport.connectionState = network::ConnectionState::Connected;
@@ -463,6 +504,7 @@ int main() {
     testStableIdentitySurvivesReconnectWhenServerReissuesIt();
     testAuthoritativeRosterSnapshotsAndMembershipEvents();
     testReconnectStatusAndWelcomeRosterDeduplication();
+    testCheckpointActivationNotifiesPlayerAndUpdatesRespawnPoint();
     testFallRespawnUsesServerSpawnAndPublishesImmediately();
     testChatAndMapEventsStayInSharedRuntime();
     std::cout << "All Blockyard shared runtime tests passed.\n";

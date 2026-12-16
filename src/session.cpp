@@ -188,6 +188,9 @@ void GameSession::update(double frameDeltaSeconds, const InputState& input) {
             addChatLine({"System", "You respawned at your current checkpoint.", true});
             break;
         }
+        if (events.checkpoint.has_value()) {
+            addChatLine({"System", "Checkpoint activated. You will respawn here.", true});
+        }
     }
 
     const bool canSendState = joinedRoom_ &&

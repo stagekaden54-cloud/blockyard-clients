@@ -86,3 +86,16 @@ touching a checkpoint updates the respawn point. Respawn clears vertical
 velocity, grounded state, facing direction, and teleport lock, and stops
 remaining movement input for that simulation step. The session immediately
 sends the new position and idle state to the multiplayer server when connected.
+
+
+## Checkpoint feedback (A1.10)
+
+- Touching a new checkpoint updates the local respawn position through the
+  shared physics runtime.
+- The session adds a system chat notification: "Checkpoint activated. You will
+  respawn here."
+- The notification is emitted only when the physics runtime reports a newly
+  activated checkpoint, not on every frame spent standing on it.
+- The checkpoint's respawn position is currently session-local. Persisting
+  checkpoint progress across reconnects or validating it on the server requires
+  a corresponding backend protocol.
