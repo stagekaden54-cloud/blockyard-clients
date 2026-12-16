@@ -207,7 +207,7 @@ void testCheckpointIdentitySwitchingAndDuplicateSuppression() {
 void testFinishClearsEarlierCheckpointEventInSameStep() {
     const std::vector<MapPart> map{
         MapPart{.kind = PartKind::Checkpoint, .x = -0.3, .y = 0.5, .z = 0.0,
-                .width = 0.5, .height = 1.0, .depth = 0.5},
+                .width = 1.0, .height = 1.0, .depth = 1.0},
         MapPart{.kind = PartKind::Finish, .x = 0.5, .y = 0.5, .z = 0.0,
                 .width = 0.5, .height = 1.0, .depth = 0.5}
     };
