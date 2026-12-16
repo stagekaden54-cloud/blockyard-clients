@@ -203,6 +203,7 @@ void substep(Player& player, const World& world, const Input& input, double dt, 
         player.bestTime = player.bestTime > 0.0 ? std::min(player.bestTime, finishTime) : finishTime;
         player.runTime = 0.0;
         player.respawn = world.spawn;
+        player.activeCheckpoint = -1;
         player.x = world.spawn[0];
         player.y = world.spawn[1];
         player.z = world.spawn[2];
@@ -215,7 +216,8 @@ void substep(Player& player, const World& world, const Input& input, double dt, 
     for (const int index : world.checkpoints) {
         const auto& part = world.parts[static_cast<std::size_t>(index)];
         if (touching(player, part, 0.3) &&
-            (player.respawn[0] != part.x || player.respawn[2] != part.z)) {
+            player.activeCheckpoint != part.index) {
+            player.activeCheckpoint = part.index;
             player.respawn = {part.x, part.y + part.halfHeight + 0.05, part.z};
             events.checkpoint = part.index;
         }
