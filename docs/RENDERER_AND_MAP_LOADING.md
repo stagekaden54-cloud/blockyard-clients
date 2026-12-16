@@ -107,8 +107,9 @@ sends the new position and idle state to the multiplayer server when connected.
   not by comparing only its X/Z coordinates.
 - Activating a different checkpoint updates the respawn position and emits one
   activation event. Remaining on the same checkpoint does not emit repeated events.
-- Moving to another checkpoint switches the active checkpoint, including when
-  two checkpoint parts happen to share coordinates but have different identities.
+- If checkpoint volumes overlap, the runtime selects the closest checkpoint
+  center; exact distance ties are resolved by map-part order. This prevents
+  overlapping checkpoints from alternating activation events frame to frame.
 - Completing a course resets the active checkpoint to the room spawn so the next
   run starts from the correct baseline.
 - Checkpoint state remains local to the current session; persistence and
