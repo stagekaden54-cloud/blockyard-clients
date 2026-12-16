@@ -176,6 +176,8 @@ void testCheckpointIdentitySwitchingAndDuplicateSuppression() {
                 .width = 6.0, .height = 1.0, .depth = 6.0},
         MapPart{.kind = PartKind::Checkpoint, .x = 0.0, .y = 0.5, .z = 0.0,
                 .width = 4.0, .height = 1.0, .depth = 4.0},
+        MapPart{.kind = PartKind::Checkpoint, .x = 0.0, .y = 0.5, .z = 0.0,
+                .width = 4.0, .height = 1.0, .depth = 4.0},
         MapPart{.kind = PartKind::Checkpoint, .x = 20.0, .y = 0.5, .z = 0.0,
                 .width = 4.0, .height = 1.0, .depth = 4.0}
     };
@@ -196,8 +198,8 @@ void testCheckpointIdentitySwitchingAndDuplicateSuppression() {
 
     player.x = 20.0;
     const StepEvents second = stepPlayer(player, world, Input{}, 1.0 / 60.0);
-    assert(second.checkpoint == 2);
-    assert(player.activeCheckpoint == 2);
+    assert(second.checkpoint == 3);
+    assert(player.activeCheckpoint == 3);
     assert(std::abs(player.respawn[0] - 20.0) < 1e-9);
 }
 
