@@ -99,3 +99,18 @@ sends the new position and idle state to the multiplayer server when connected.
 - The checkpoint's respawn position is currently session-local. Persisting
   checkpoint progress across reconnects or validating it on the server requires
   a corresponding backend protocol.
+
+
+## Checkpoint identity and respawn reliability (A1.11)
+
+- The shared physics runtime tracks the active checkpoint by its map-part identity,
+  not by comparing only its X/Z coordinates.
+- Activating a different checkpoint updates the respawn position and emits one
+  activation event. Remaining on the same checkpoint does not emit repeated events.
+- If checkpoint volumes overlap, the runtime selects the closest checkpoint
+  center; exact distance ties are resolved by map-part order. This prevents
+  overlapping checkpoints from alternating activation events frame to frame.
+- Completing a course resets the active checkpoint to the room spawn so the next
+  run starts from the correct baseline.
+- Checkpoint state remains local to the current session; persistence and
+  server-authoritative validation require backend protocol support.

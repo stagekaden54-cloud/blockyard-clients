@@ -169,6 +169,40 @@ void testFallBelowWorldRespawnsAndResetsMovementState() {
     assert(player.teleportLock == -1);
 }
 
+
+void testCheckpointIdentitySwitchingAndDuplicateSuppression() {
+    const std::vector<MapPart> map{
+        MapPart{.kind = PartKind::Spawn, .x = 10.0, .y = 0.5, .z = 10.0,
+                .width = 6.0, .height = 1.0, .depth = 6.0},
+        MapPart{.kind = PartKind::Checkpoint, .x = 0.0, .y = 0.5, .z = 0.0,
+                .width = 4.0, .height = 1.0, .depth = 4.0},
+        MapPart{.kind = PartKind::Checkpoint, .x = 0.0, .y = 0.5, .z = 0.0,
+                .width = 4.0, .height = 1.0, .depth = 4.0},
+        MapPart{.kind = PartKind::Checkpoint, .x = 20.0, .y = 0.5, .z = 0.0,
+                .width = 4.0, .height = 1.0, .depth = 4.0}
+    };
+    const World world = buildWorld(map);
+    Player player = createPlayer(world);
+
+    player.x = 0.0;
+    player.y = 0.0;
+    player.z = 0.0;
+    const StepEvents first = stepPlayer(player, world, Input{}, 1.0 / 60.0);
+    assert(first.checkpoint == 1);
+    assert(player.activeCheckpoint == 1);
+    assert(std::abs(player.respawn[0]) < 1e-9);
+
+    const StepEvents repeated = stepPlayer(player, world, Input{}, 1.0 / 60.0);
+    assert(!repeated.checkpoint.has_value());
+    assert(player.activeCheckpoint == 1);
+
+    player.x = 20.0;
+    const StepEvents second = stepPlayer(player, world, Input{}, 1.0 / 60.0);
+    assert(second.checkpoint == 3);
+    assert(player.activeCheckpoint == 3);
+    assert(std::abs(player.respawn[0] - 20.0) < 1e-9);
+}
+
 } // namespace
 
 int main() {
@@ -179,6 +213,7 @@ int main() {
     testFallBelowWorldRespawnsAndResetsMovementState();
     testJump();
     testCheckpoint();
+    testCheckpointIdentitySwitchingAndDuplicateSuppression();
     testTeleport();
     testWorldWithoutBaseplate();
     testFinish();

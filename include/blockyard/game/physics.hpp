@@ -48,6 +48,7 @@ struct Player {
     int coins{0};
     int deaths{0};
     std::array<double, 3> respawn{0.0, 0.1, 0.0};
+    int activeCheckpoint{-1};
     std::unordered_set<int> takenCoins;
     double runTime{0.0};
     double bestTime{0.0};
