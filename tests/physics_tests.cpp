@@ -179,6 +179,7 @@ int main() {
     testFallBelowWorldRespawnsAndResetsMovementState();
     testJump();
     testCheckpoint();
+    testCheckpointIdentitySwitchingAndDuplicateSuppression();
     testTeleport();
     testWorldWithoutBaseplate();
     testFinish();
