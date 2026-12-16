@@ -570,6 +570,12 @@ void GameSession::rebuildWorld() {
 
     world_ = game::buildWorld(physicsParts, map_.baseplate);
     world_.spawn = roomSpawn_;
+
+    // Live block edits can reorder server-backed map parts. Their vector
+    // indices are not stable checkpoint identities, so invalidate checkpoint
+    // progress and fall back to the authoritative room spawn after a rebuild.
+    player_.activeCheckpoint = -1;
+    player_.respawn = roomSpawn_;
 }
 
 void GameSession::addChatLine(ChatMessageLine line) {

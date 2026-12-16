@@ -204,6 +204,9 @@ void substep(Player& player, const World& world, const Input& input, double dt, 
         player.runTime = 0.0;
         player.respawn = world.spawn;
         player.activeCheckpoint = -1;
+        // A finish takes precedence over checkpoint feedback accumulated in
+        // earlier physics substeps of this same simulation frame.
+        events.checkpoint.reset();
         player.x = world.spawn[0];
         player.y = world.spawn[1];
         player.z = world.spawn[2];
