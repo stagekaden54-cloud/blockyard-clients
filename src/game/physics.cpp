@@ -213,14 +213,27 @@ void substep(Player& player, const World& world, const Input& input, double dt, 
         return;
     }
 
+    int touchedCheckpoint = -1;
+    double nearestCheckpointDistance = std::numeric_limits<double>::infinity();
     for (const int index : world.checkpoints) {
         const auto& part = world.parts[static_cast<std::size_t>(index)];
-        if (touching(player, part, 0.3) &&
-            player.activeCheckpoint != part.index) {
-            player.activeCheckpoint = part.index;
-            player.respawn = {part.x, part.y + part.halfHeight + 0.05, part.z};
-            events.checkpoint = part.index;
+        if (!touching(player, part, 0.3)) continue;
+
+        const double dx = player.x - part.x;
+        const double dz = player.z - part.z;
+        const double distance = dx * dx + dz * dz;
+        if (distance < nearestCheckpointDistance ||
+            (distance == nearestCheckpointDistance &&
+             (touchedCheckpoint < 0 || part.index < touchedCheckpoint))) {
+            nearestCheckpointDistance = distance;
+            touchedCheckpoint = part.index;
         }
+    }
+    if (touchedCheckpoint >= 0 && player.activeCheckpoint != touchedCheckpoint) {
+        const auto& part = world.parts[static_cast<std::size_t>(touchedCheckpoint)];
+        player.activeCheckpoint = touchedCheckpoint;
+        player.respawn = {part.x, part.y + part.halfHeight + 0.05, part.z};
+        events.checkpoint = touchedCheckpoint;
     }
 
     for (const int index : world.coins) {
