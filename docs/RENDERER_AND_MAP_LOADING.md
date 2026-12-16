@@ -114,3 +114,16 @@ sends the new position and idle state to the multiplayer server when connected.
   run starts from the correct baseline.
 - Checkpoint state remains local to the current session; persistence and
   server-authoritative validation require backend protocol support.
+
+
+## Checkpoint reset safety (A1.12)
+
+- Rebuilding the live world after server block edits invalidates the current
+  checkpoint and returns the respawn target to the room spawn. Server-backed
+  block removal can reorder map-part vector indices, so stale checkpoint indices
+  are never reused as if they were stable identities.
+- Course completion clears any checkpoint activation event accumulated in
+  earlier physics substeps of the same frame. The finish result takes precedence,
+  preventing a stale checkpoint-activated notification.
+- Checkpoint progress remains session-local and is intentionally reset after a
+  live map rebuild until the room protocol supplies stable part identifiers.
