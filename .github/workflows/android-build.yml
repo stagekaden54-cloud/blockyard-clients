@@ -3,7 +3,7 @@ name: Android client build
 on:
   push:
     branches:
-      - android-websocket-transport-a3
+      - main
   pull_request:
     branches:
       - main
