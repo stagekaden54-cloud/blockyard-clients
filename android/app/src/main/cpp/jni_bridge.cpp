@@ -2,6 +2,7 @@
 #include "blockyard/map.hpp"
 #include "blockyard/network/protocol.hpp"
 #include "blockyard/network/transport.hpp"
+#include "blockyard/play_snapshot.hpp"
 #include "blockyard/session.hpp"
 
 #include <jni.h>
@@ -303,14 +304,15 @@ Java_com_blockyard_android_MainActivity_nativeConnect(
 extern "C" JNIEXPORT void JNICALL
 Java_com_blockyard_android_MainActivity_nativeTick(
     JNIEnv*, jobject, jlong handle, jdouble deltaSeconds,
-    jdouble directionX, jdouble directionZ, jboolean jumpPressed
+    jdouble directionX, jdouble directionZ, jboolean jumpPressed,
+    jboolean gameplayEnabled
 ) {
     if (auto* native = fromHandle(handle)) {
         const blockyard::InputState input{
             .directionX = directionX,
             .directionZ = directionZ,
             .jumpPressed = jumpPressed == JNI_TRUE,
-            .gameplayEnabled = true
+            .gameplayEnabled = gameplayEnabled == JNI_TRUE
         };
         native->session.update(deltaSeconds, input);
     }
@@ -404,6 +406,45 @@ Java_com_blockyard_android_MainActivity_nativeScene(
         );
     }
     return result;
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_blockyard_android_MainActivity_nativeHud(
+    JNIEnv* environment, jobject, jlong handle
+) {
+    auto* native = fromHandle(handle);
+    if (native == nullptr) {
+        return toByteArray(environment, blockyard::encodePlayHud(
+            blockyard::game::Player{}, false, "Offline"
+        ));
+    }
+    return toByteArray(environment, blockyard::encodePlayHud(
+        native->session.player(),
+        native->session.joinedRoom(),
+        native->session.networkStatus()
+    ));
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_blockyard_android_MainActivity_nativeChat(
+    JNIEnv* environment, jobject, jlong handle
+) {
+    auto* native = fromHandle(handle);
+    if (native == nullptr) return toByteArray(environment, "");
+    return toByteArray(environment, blockyard::encodeChatLog(native->session.chatMessages()));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_blockyard_android_MainActivity_nativeSendChat(
+    JNIEnv* environment, jobject, jlong handle, jstring text
+) {
+    auto* native = fromHandle(handle);
+    if (native == nullptr || text == nullptr) return JNI_FALSE;
+    const char* value = environment->GetStringUTFChars(text, nullptr);
+    if (value == nullptr) return JNI_FALSE;
+    const bool sent = native->session.sendChat(value);
+    environment->ReleaseStringUTFChars(text, value);
+    return sent ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL

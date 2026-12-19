@@ -35,19 +35,11 @@ recovery. See [the networking milestone](docs/WEBSOCKET_MULTIPLAYER.md) and
 The Android project lives in `android/` and uses Kotlin for the application
 shell with the Android NDK/CMake to build and load the shared C++ runtime.
 
-### Foundation status
-
-- Gradle Android application module and manifest.
-- Kotlin `MainActivity` with a native-library loading smoke test.
-- JNI bridge linked to `blockyard-runtime`.
-- Android CMake configuration that excludes desktop IXWebSocket/OpenSSL and
-  raylib dependencies.
-- CI workflow that builds the Android debug APK for ARM64 and x86-64.
-
-This foundation does not yet include Android rendering, touch controls,
-Android WebSocket networking, account/session UI, or a release-signed APK.
-Those are separate milestones. The current Android screen is intentionally a
-runtime-integration diagnostic, not the finished game interface.
+Implemented Android capabilities include OpenGL ES map and avatar rendering,
+touch movement and jump, an orbit camera, OkHttp WebSocket rooms, a gameplay
+HUD, and chat. The connect form hides once a room connection starts. Typing
+in chat blocks movement. Release signing and account sign-in are still
+separate milestones.
 
 ### Build locally
 

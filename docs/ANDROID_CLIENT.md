@@ -89,3 +89,22 @@ immediately to the safe boom distance; unobstructed camera movement retains
 the existing smoothing. Unit tests cover thin obstacles, clearance, misses,
 starting inside an obstacle, and non-finite input. A real-device test remains
 required around rotated parts, dense geometry, and narrow passages.
+
+## A6 — playable HUD and chat
+
+The connect form is a centered card over the world. It hides while the socket
+is connecting, connected, or reconnecting, and returns if the connection ends.
+Disconnect lives in a Menu button instead of on that card. Joystick and jump
+stay on screen.
+
+The JNI bridge exports `nativeHud` and `nativeChat` from the shared
+`GameSession`. The overlay shows coins, deaths, the active checkpoint, finish
+count with best time, and the network status. Chat history is polled at 4 Hz.
+Sending a message calls `GameSession::sendChat`. While the chat field is
+focused, the menu is open, or a connect field is focused, `nativeTick` passes
+`gameplayEnabled = false`, so typing does not move or jump the player.
+
+HUD and chat use a small tab- and unit-separator wire format covered by
+`blockyard-play-snapshot` and `PlayChromeTest`. Release signing, account
+sign-in, and dedicated wedge/cylinder geometry remain separate milestones.
+

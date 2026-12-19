@@ -3,15 +3,10 @@ name: Client build and tests
 on:
   push:
     branches:
-      - windows-cpp-modernization
-      - native-networking-foundation
-      - native-connection-integration
-      - server-map-synchronization
-      - android-shared-runtime-a1
+      - main
   pull_request:
     branches:
       - main
-      - windows-cpp-modernization
   workflow_dispatch:
 
 permissions:

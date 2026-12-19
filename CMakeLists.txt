@@ -126,8 +126,8 @@ else()
 endif()
 
 # Android's Kotlin application loads this JNI bridge. It links the same
-# platform-independent runtime as the Windows application; Android networking
-# and rendering adapters are intentionally separate future milestones.
+# platform-independent runtime as the Windows application. Networking and
+# rendering stay in the Android shell; this target only adapts the session.
 if(ANDROID)
     add_library(blockyard-android-core SHARED
         android/app/src/main/cpp/jni_bridge.cpp
@@ -182,6 +182,11 @@ if(BUILD_TESTING)
     target_include_directories(blockyard-camera-collision-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_compile_features(blockyard-camera-collision-tests PRIVATE cxx_std_20)
     add_test(NAME blockyard-camera-collision COMMAND blockyard-camera-collision-tests)
+
+    add_executable(blockyard-play-snapshot-tests tests/play_snapshot_tests.cpp)
+    target_include_directories(blockyard-play-snapshot-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_features(blockyard-play-snapshot-tests PRIVATE cxx_std_20)
+    add_test(NAME blockyard-play-snapshot COMMAND blockyard-play-snapshot-tests)
 
     add_executable(blockyard-map-tests tests/map_tests.cpp)
     target_link_libraries(blockyard-map-tests PRIVATE blockyard-map)
