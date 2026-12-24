@@ -24,9 +24,9 @@ The Android app owns a dedicated `GLSurfaceView` using OpenGL ES 2.0. It establi
 
 ## A5.2 — starter map and baseplate
 
-The JNI bridge exports a bounded snapshot of the shared native `GameSession` map model. The Android renderer converts that snapshot into colored box geometry, applies each part's position, dimensions, and Y rotation, and draws the baseplate and parts in a single batched OpenGL ES draw call. Snapshots are transferred at 4 Hz rather than on every rendered frame.
+The JNI bridge exports a bounded snapshot of the shared native `GameSession` map model. The Android renderer converts that snapshot into colored geometry, applies each part's position, dimensions, and Y rotation, and draws the baseplate and parts in a single batched OpenGL ES draw call. Snapshots are transferred at 4 Hz rather than on every rendered frame.
 
-To bound mobile memory and frame time, the first pass renders at most 2,048 map parts. Wedge and cylinder shape codes are retained in the snapshot but are rendered as boxes in this increment; dedicated shape geometry and chunked visibility culling can follow. Local/remote avatars and camera following are subsequent A5 steps.
+To bound mobile memory and frame time, the first pass renders at most 2,048 map parts. Dedicated wedge and cylinder meshes were added in A7. Chunked visibility culling can follow. Local/remote avatars and camera following are subsequent A5 steps.
 
 A real-device visual/performance test remains required. Android release signing, authentication, and production distribution remain separate milestones.
 
@@ -105,6 +105,25 @@ focused, the menu is open, or a connect field is focused, `nativeTick` passes
 `gameplayEnabled = false`, so typing does not move or jump the player.
 
 HUD and chat use a small tab- and unit-separator wire format covered by
-`blockyard-play-snapshot` and `PlayChromeTest`. Release signing, account
-sign-in, and dedicated wedge/cylinder geometry remain separate milestones.
+`blockyard-play-snapshot` and `PlayChromeTest`. Release signing and account
+sign-in remain separate milestones.
+
+## A7 — wedge and cylinder map geometry
+
+The JNI scene snapshot already exported a shape code for each map part:
+`0` box, `1` wedge, and `2` cylinder. The Android OpenGL ES renderer now
+builds dedicated meshes from those codes instead of drawing every part as a
+box.
+
+- Boxes keep the previous 36-vertex cube path, including avatar pieces.
+- Wedges are triangular prisms whose local `+Z` end is the high face, matching
+  shared ramp collision.
+- Cylinders are elliptical columns scaled independently on width and depth,
+  matching shared cylinder collision.
+- Unknown shape codes still render as boxes.
+- Camera collision continues to use conservative world-space AABBs.
+
+`MapPartGeometryTest` covers shape-code mapping, wedge slope orientation,
+cylinder elliptical footprints, and Y rotation. A real-device visual test
+remains required.
 

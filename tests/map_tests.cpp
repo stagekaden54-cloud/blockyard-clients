@@ -15,6 +15,14 @@ int main() {
     assert(map.parts.front().kind == "spawn");
     assert(std::abs(map.parts[1].width - 8.0F) < 0.001F);
 
+    const blockyard::BlockyardMap shapes =
+        blockyard::loadMapFromJson("assets/maps/shapes.json");
+    assert(shapes.parts.size() == 2);
+    assert(shapes.parts[0].shape == "wedge");
+    assert(std::abs(shapes.parts[0].rotationDegrees - 90.0F) < 0.001F);
+    assert(shapes.parts[1].shape == "cyl");
+    assert(std::abs(shapes.parts[1].depth - 5.0F) < 0.001F);
+
     const blockyard::BlockyardMap fallback = blockyard::makeStarterMap();
     assert(fallback.parts.size() == 4);
     assert(fallback.parts.back().kind == "coin");

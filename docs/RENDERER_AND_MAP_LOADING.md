@@ -19,7 +19,9 @@ a separate, server-side feature.
 
 ## Current limitations
 
-- Wedge parts currently render as cube placeholders.\n- The current Windows client has no in-game menu screens yet; controller menu navigation will be added alongside the first native menus.
+- Wedge parts render as triangular prisms whose local `+Z` end is the high face, matching shared ramp collision. Cylinder parts continue to use the existing raylib cylinder mesh.
+- Camera collision still uses conservative world-space AABBs around wedges and cylinders.
+- The current Windows client has no in-game menu screens yet; controller menu navigation will be added alongside the first native menus.
 - Windows camera collision now sweeps the camera boom against conservative world-space bounds for map parts. Rotated parts use enclosing AABBs; collision retracts immediately while unobstructed camera motion remains smoothed. Physical Windows testing is still required.
 - The client needs hands-on testing on a Windows PC before it can be considered a tester release.
 - Native authentication handoff and secure credential exchange remain separate backend work.
