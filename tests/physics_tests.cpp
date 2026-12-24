@@ -204,6 +204,105 @@ void testCheckpointIdentitySwitchingAndDuplicateSuppression() {
 }
 
 
+void settle(Player& player, const World& world) {
+    for (int i = 0; i < 180; ++i) {
+        (void)stepPlayer(player, world, Input{}, 1.0 / 60.0);
+    }
+}
+
+void testWedgeRampRaisesStandingHeight() {
+    const std::vector<MapPart> map{
+        MapPart{.kind = PartKind::Block, .shape = PartShape::Wedge,
+                .x = 0.0, .y = 1.0, .z = 0.0, .width = 4.0, .height = 2.0, .depth = 8.0}
+    };
+    const World world = buildWorld(map);
+
+    Player low = createPlayer(world);
+    low.x = 0.0;
+    low.y = 4.0;
+    low.z = -3.0;
+    settle(low, world);
+    assert(low.onGround);
+
+    Player high = createPlayer(world);
+    high.x = 0.0;
+    high.y = 4.0;
+    high.z = 3.0;
+    settle(high, world);
+    assert(high.onGround);
+    assert(high.y > low.y + 0.8);
+}
+
+void testWalkingUpWedgeIncreasesHeight() {
+    const std::vector<MapPart> map{
+        MapPart{.kind = PartKind::Block, .shape = PartShape::Wedge,
+                .x = 0.0, .y = 1.0, .z = 0.0, .width = 4.0, .height = 2.0, .depth = 8.0}
+    };
+    const World world = buildWorld(map);
+    Player player = createPlayer(world);
+    player.x = 0.0;
+    player.y = 4.0;
+    player.z = -3.0;
+    settle(player, world);
+    const double startY = player.y;
+
+    for (int i = 0; i < 40; ++i) {
+        (void)stepPlayer(player, world, Input{.directionZ = 1.0}, 1.0 / 60.0);
+    }
+    assert(player.z > -1.0);
+    assert(player.z < 3.5);
+    assert(player.y > startY + 0.5);
+}
+
+void testCylinderMissesBoxCornerAndBlocksAxisApproach() {
+    const std::vector<MapPart> cylinderMap{
+        MapPart{.kind = PartKind::Block, .shape = PartShape::Cylinder,
+                .x = 0.0, .y = 1.0, .z = 0.0, .width = 4.0, .height = 2.0, .depth = 4.0}
+    };
+    const World cylinderWorld = buildWorld(cylinderMap);
+    Player corner = createPlayer(cylinderWorld);
+    corner.x = 2.0;
+    corner.y = 0.05;
+    corner.z = 2.0;
+    (void)stepPlayer(corner, cylinderWorld, Input{}, 1.0 / 60.0);
+    assert(std::abs(corner.x - 2.0) < 1e-6);
+    assert(std::abs(corner.z - 2.0) < 1e-6);
+
+    const std::vector<MapPart> boxMap{
+        MapPart{.kind = PartKind::Block, .shape = PartShape::Box,
+                .x = 0.0, .y = 1.0, .z = 0.0, .width = 4.0, .height = 2.0, .depth = 4.0}
+    };
+    const World boxWorld = buildWorld(boxMap);
+    Player boxed = createPlayer(boxWorld);
+    boxed.x = 2.0;
+    boxed.y = 0.05;
+    boxed.z = 2.0;
+    (void)stepPlayer(boxed, boxWorld, Input{}, 1.0 / 60.0);
+    assert(boxed.x > 2.0 || boxed.z > 2.0);
+
+    Player axis = createPlayer(cylinderWorld);
+    axis.x = 2.2;
+    axis.y = 0.05;
+    axis.z = 0.0;
+    (void)stepPlayer(axis, cylinderWorld, Input{}, 1.0 / 60.0);
+    assert(axis.x > 2.2);
+}
+
+void testStandingOnCylinderTop() {
+    const std::vector<MapPart> map{
+        MapPart{.kind = PartKind::Block, .shape = PartShape::Cylinder,
+                .x = 0.0, .y = 1.0, .z = 0.0, .width = 4.0, .height = 2.0, .depth = 4.0}
+    };
+    const World world = buildWorld(map);
+    Player player = createPlayer(world);
+    player.x = 0.0;
+    player.y = 4.0;
+    player.z = 0.0;
+    settle(player, world);
+    assert(player.onGround);
+    assert(std::abs(player.y - 2.0) < 0.05);
+}
+
 void testFinishClearsEarlierCheckpointEventInSameStep() {
     const std::vector<MapPart> map{
         MapPart{.kind = PartKind::Checkpoint, .x = -0.3, .y = 0.5, .z = 0.0,
@@ -238,6 +337,10 @@ int main() {
     testCheckpoint();
     testCheckpointIdentitySwitchingAndDuplicateSuppression();
     testFinishClearsEarlierCheckpointEventInSameStep();
+    testWedgeRampRaisesStandingHeight();
+    testWalkingUpWedgeIncreasesHeight();
+    testCylinderMissesBoxCornerAndBlocksAxisApproach();
+    testStandingOnCylinderTop();
     testTeleport();
     testWorldWithoutBaseplate();
     testFinish();

@@ -220,33 +220,33 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
         var cursor = 0
         for (state in remoteAvatars.values.take(MAX_REMOTE_PLAYERS)) {
             state.interpolate()
-            cursor = appendCube(
+            cursor = MapPartGeometry.appendBox(
                 remoteAvatarVertices, cursor,
                 state.x, state.y + 1.35f, state.z,
                 1.25f, 1.55f, 0.62f, Math.toDegrees(state.yaw.toDouble()).toFloat(),
                 state.bodyColor
             )
-            cursor = appendCube(
+            cursor = MapPartGeometry.appendBox(
                 remoteAvatarVertices, cursor,
                 state.x, state.y + 2.35f, state.z,
                 0.82f, 0.82f, 0.82f, Math.toDegrees(state.yaw.toDouble()).toFloat(), YELLOW
             )
-            cursor = appendCube(
+            cursor = MapPartGeometry.appendBox(
                 remoteAvatarVertices, cursor,
                 state.x - 0.88f, state.y + 1.35f, state.z,
                 0.42f, 1.45f, 0.48f, Math.toDegrees(state.yaw.toDouble()).toFloat(), YELLOW
             )
-            cursor = appendCube(
+            cursor = MapPartGeometry.appendBox(
                 remoteAvatarVertices, cursor,
                 state.x + 0.88f, state.y + 1.35f, state.z,
                 0.42f, 1.45f, 0.48f, Math.toDegrees(state.yaw.toDouble()).toFloat(), YELLOW
             )
-            cursor = appendCube(
+            cursor = MapPartGeometry.appendBox(
                 remoteAvatarVertices, cursor,
                 state.x - 0.34f, state.y + 0.38f, state.z,
                 0.52f, 0.78f, 0.55f, Math.toDegrees(state.yaw.toDouble()).toFloat(), GREEN
             )
-            cursor = appendCube(
+            cursor = MapPartGeometry.appendBox(
                 remoteAvatarVertices, cursor,
                 state.x + 0.34f, state.y + 0.38f, state.z,
                 0.52f, 0.78f, 0.55f, Math.toDegrees(state.yaw.toDouble()).toFloat(), GREEN
@@ -316,17 +316,17 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
         val yawDegrees = Math.toDegrees(playerYaw.toDouble()).toFloat()
         // Classic six-part block avatar proportions. The shared player position
         // is the feet/root location, so every body segment is built relative to it.
-        cursor = appendCube(avatarVertices, cursor, playerX, playerY + 1.35f, playerZ,
+        cursor = MapPartGeometry.appendBox(avatarVertices, cursor, playerX, playerY + 1.35f, playerZ,
             1.25f, 1.55f, 0.62f, yawDegrees, BLUE)
-        cursor = appendCube(avatarVertices, cursor, playerX, playerY + 2.35f, playerZ,
+        cursor = MapPartGeometry.appendBox(avatarVertices, cursor, playerX, playerY + 2.35f, playerZ,
             0.82f, 0.82f, 0.82f, yawDegrees, YELLOW)
-        cursor = appendCube(avatarVertices, cursor, playerX - 0.88f, playerY + 1.35f, playerZ,
+        cursor = MapPartGeometry.appendBox(avatarVertices, cursor, playerX - 0.88f, playerY + 1.35f, playerZ,
             0.42f, 1.45f, 0.48f, yawDegrees, YELLOW)
-        cursor = appendCube(avatarVertices, cursor, playerX + 0.88f, playerY + 1.35f, playerZ,
+        cursor = MapPartGeometry.appendBox(avatarVertices, cursor, playerX + 0.88f, playerY + 1.35f, playerZ,
             0.42f, 1.45f, 0.48f, yawDegrees, YELLOW)
-        cursor = appendCube(avatarVertices, cursor, playerX - 0.34f, playerY + 0.38f, playerZ,
+        cursor = MapPartGeometry.appendBox(avatarVertices, cursor, playerX - 0.34f, playerY + 0.38f, playerZ,
             0.52f, 0.78f, 0.55f, yawDegrees, GREEN)
-        cursor = appendCube(avatarVertices, cursor, playerX + 0.34f, playerY + 0.38f, playerZ,
+        cursor = MapPartGeometry.appendBox(avatarVertices, cursor, playerX + 0.34f, playerY + 0.38f, playerZ,
             0.52f, 0.78f, 0.55f, yawDegrees, GREEN)
         avatarBuffer.clear()
         avatarBuffer.put(avatarVertices, 0, cursor)
@@ -337,11 +337,15 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
     private fun rebuildMapGeometry(scene: FloatArray, count: Int) {
         val baseplate = scene[0] > 0.5f
         val ground = floatArrayOf(scene[1], scene[2], scene[3], 1f)
-        val cubeCount = count + if (baseplate) 1 else 0
-        val data = FloatArray(cubeCount * CUBE_FLOATS)
+        var requiredFloats = if (baseplate) MapPartGeometry.floatsForShape(MapPartGeometry.SHAPE_BOX) else 0
+        for (index in 0 until count) {
+            val shape = MapPartGeometry.shapeCode(scene[HEADER_FLOATS + index * PART_FLOATS + 10])
+            requiredFloats += MapPartGeometry.floatsForShape(shape)
+        }
+        val data = FloatArray(requiredFloats)
         var cursor = 0
         if (baseplate) {
-            cursor = appendCube(data, cursor, 0f, -0.55f, 8f, 128f, 1f, 128f, 0f, ground)
+            cursor = MapPartGeometry.appendBox(data, cursor, 0f, -0.55f, 8f, 128f, 1f, 128f, 0f, ground)
         }
         for (index in 0 until count) {
             val offset = HEADER_FLOATS + index * PART_FLOATS
@@ -351,8 +355,9 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
                 scene[offset + 9].coerceIn(0f, 1f),
                 1f
             )
-            cursor = appendCube(
+            cursor = MapPartGeometry.append(
                 data, cursor,
+                MapPartGeometry.shapeCode(scene[offset + 10]),
                 scene[offset], scene[offset + 1], scene[offset + 2],
                 scene[offset + 3], scene[offset + 4], scene[offset + 5],
                 scene[offset + 6], color
@@ -390,35 +395,6 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
             ))
         }
         return result
-    }
-
-    private fun appendCube(
-        out: FloatArray,
-        start: Int,
-        x: Float, y: Float, z: Float,
-        width: Float, height: Float, depth: Float,
-        rotationDegrees: Float, color: FloatArray
-    ): Int {
-        val hx = width * 0.5f
-        val hy = height * 0.5f
-        val hz = depth * 0.5f
-        val radians = Math.toRadians(rotationDegrees.toDouble())
-        val c = cos(radians).toFloat()
-        val s = sin(radians).toFloat()
-        var cursor = start
-        for (i in CUBE_VERTICES.indices step 3) {
-            val lx = CUBE_VERTICES[i] * hx
-            val ly = CUBE_VERTICES[i + 1] * hy
-            val lz = CUBE_VERTICES[i + 2] * hz
-            out[cursor++] = x + lx * c + lz * s
-            out[cursor++] = y + ly
-            out[cursor++] = z - lx * s + lz * c
-            out[cursor++] = color[0]
-            out[cursor++] = color[1]
-            out[cursor++] = color[2]
-            out[cursor++] = color[3]
-        }
-        return cursor
     }
 
     private fun shortestAngle(value: Float): Float {
@@ -487,7 +463,7 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
         private const val PLAYER_TRAILER_FLOATS = 5
         private const val MAX_RENDERED_PARTS = 2048
         private const val MAX_REMOTE_PLAYERS = 64
-        private const val FLOATS_PER_VERTEX = 7
+        private const val FLOATS_PER_VERTEX = MapPartGeometry.FLOATS_PER_VERTEX
         private const val CUBE_FLOATS = 36 * FLOATS_PER_VERTEX
         private const val AVATAR_PARTS = 6
         private const val AVATAR_FLOATS = AVATAR_PARTS * CUBE_FLOATS
@@ -502,13 +478,5 @@ private class BlockyardSceneRenderer : GLSurfaceView.Renderer {
         private val BLUE = floatArrayOf(0.15f, 0.35f, 0.85f, 1f)
         private val YELLOW = floatArrayOf(1f, 0.78f, 0.12f, 1f)
         private val GREEN = floatArrayOf(0.18f, 0.62f, 0.24f, 1f)
-        private val CUBE_VERTICES = floatArrayOf(
-            -1f,-1f,1f, 1f,-1f,1f, 1f,1f,1f, -1f,-1f,1f, 1f,1f,1f, -1f,1f,1f,
-            1f,-1f,-1f, -1f,-1f,-1f, -1f,1f,-1f, 1f,-1f,-1f, -1f,1f,-1f, 1f,1f,-1f,
-            -1f,-1f,-1f, -1f,-1f,1f, -1f,1f,1f, -1f,-1f,-1f, -1f,1f,1f, -1f,1f,-1f,
-            1f,-1f,1f, 1f,-1f,-1f, 1f,1f,-1f, 1f,-1f,1f, 1f,1f,-1f, 1f,1f,1f,
-            -1f,1f,1f, 1f,1f,1f, 1f,1f,-1f, -1f,1f,1f, 1f,1f,-1f, -1f,1f,-1f,
-            -1f,-1f,-1f, 1f,-1f,-1f, 1f,-1f,1f, -1f,-1f,-1f, 1f,-1f,1f, -1f,-1f,1f
-        )
     }
 }

@@ -46,6 +46,7 @@ private:
 
     Model cube_{};
     Model cylinder_{};
+    Model wedge_{};
     Camera3D camera_{};
     float cameraDistance_{18.0F};
     float cameraYawOffset_{0.0F};

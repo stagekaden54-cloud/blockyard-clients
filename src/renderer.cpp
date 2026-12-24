@@ -27,6 +27,69 @@ namespace {
     return Color{channel(1), channel(3), channel(5), 255};
 }
 
+void appendWedgeVertex(
+    float* vertices,
+    float* normals,
+    int& cursor,
+    Vector3 point,
+    Vector3 normal
+) {
+    vertices[cursor * 3] = point.x;
+    vertices[cursor * 3 + 1] = point.y;
+    vertices[cursor * 3 + 2] = point.z;
+    normals[cursor * 3] = normal.x;
+    normals[cursor * 3 + 1] = normal.y;
+    normals[cursor * 3 + 2] = normal.z;
+    ++cursor;
+}
+
+void appendWedgeTriangle(
+    float* vertices,
+    float* normals,
+    int& cursor,
+    Vector3 a,
+    Vector3 b,
+    Vector3 c
+) {
+    const Vector3 normal = Vector3Normalize(Vector3CrossProduct(
+        Vector3Subtract(b, a), Vector3Subtract(c, a)
+    ));
+    appendWedgeVertex(vertices, normals, cursor, a, normal);
+    appendWedgeVertex(vertices, normals, cursor, b, normal);
+    appendWedgeVertex(vertices, normals, cursor, c, normal);
+}
+
+[[nodiscard]] Mesh makeUnitWedgeMesh() {
+    constexpr int triangleCount = 8;
+    constexpr int vertexCount = triangleCount * 3;
+    Mesh mesh{};
+    mesh.triangleCount = triangleCount;
+    mesh.vertexCount = vertexCount;
+    mesh.vertices = static_cast<float*>(MemAlloc(static_cast<unsigned int>(vertexCount * 3 * sizeof(float))));
+    mesh.normals = static_cast<float*>(MemAlloc(static_cast<unsigned int>(vertexCount * 3 * sizeof(float))));
+
+    // Unit wedge centered at the origin. Local +Z is the high end, matching
+    // shared wedge collision so a ramp rises along the part's depth axis.
+    const Vector3 lowLeftBottom{-0.5F, -0.5F, -0.5F};
+    const Vector3 lowRightBottom{0.5F, -0.5F, -0.5F};
+    const Vector3 highLeftBottom{-0.5F, -0.5F, 0.5F};
+    const Vector3 highRightBottom{0.5F, -0.5F, 0.5F};
+    const Vector3 highLeftTop{-0.5F, 0.5F, 0.5F};
+    const Vector3 highRightTop{0.5F, 0.5F, 0.5F};
+
+    int cursor = 0;
+    appendWedgeTriangle(mesh.vertices, mesh.normals, cursor, lowLeftBottom, highRightBottom, highLeftBottom);
+    appendWedgeTriangle(mesh.vertices, mesh.normals, cursor, lowLeftBottom, lowRightBottom, highRightBottom);
+    appendWedgeTriangle(mesh.vertices, mesh.normals, cursor, highLeftBottom, highRightTop, highLeftTop);
+    appendWedgeTriangle(mesh.vertices, mesh.normals, cursor, highLeftBottom, highRightBottom, highRightTop);
+    appendWedgeTriangle(mesh.vertices, mesh.normals, cursor, lowLeftBottom, highRightTop, lowRightBottom);
+    appendWedgeTriangle(mesh.vertices, mesh.normals, cursor, lowLeftBottom, highLeftTop, highRightTop);
+    appendWedgeTriangle(mesh.vertices, mesh.normals, cursor, lowLeftBottom, highLeftBottom, highLeftTop);
+    appendWedgeTriangle(mesh.vertices, mesh.normals, cursor, lowRightBottom, highRightTop, highRightBottom);
+    UploadMesh(&mesh, false);
+    return mesh;
+}
+
 void drawAvatar(const Model& cube, const game::Player& player) {
     const Vector3 axis{0.0F, 1.0F, 0.0F};
     const float yawDegrees = static_cast<float>(player.yaw * 57.2957795131);
@@ -149,6 +212,7 @@ void drawChatPanel(
 Renderer::Renderer() {
     cube_ = LoadModelFromMesh(GenMeshCube(1.0F, 1.0F, 1.0F));
     cylinder_ = LoadModelFromMesh(GenMeshCylinder(0.5F, 1.0F, 24));
+    wedge_ = LoadModelFromMesh(makeUnitWedgeMesh());
     camera_.position = Vector3{0.0F, 4.0F, -18.0F};
     camera_.target = Vector3{0.0F, 1.2F, 0.0F};
     camera_.up = Vector3{0.0F, 1.0F, 0.0F};
@@ -159,6 +223,7 @@ Renderer::Renderer() {
 Renderer::~Renderer() {
     if (cube_.meshCount > 0) UnloadModel(cube_);
     if (cylinder_.meshCount > 0) UnloadModel(cylinder_);
+    if (wedge_.meshCount > 0) UnloadModel(wedge_);
 }
 
 void Renderer::updateUi(bool chatInputActive) {
@@ -424,7 +489,9 @@ void Renderer::draw(
         const Vector3 scale{part.width, part.height, part.depth};
         const Color tint = parseColor(part.color);
         const Vector3 axis{0.0F, 1.0F, 0.0F};
-        const Model& model = part.shape == "cyl" ? cylinder_ : cube_;
+        const Model& model = part.shape == "cyl" ? cylinder_
+            : part.shape == "wedge" ? wedge_
+            : cube_;
         DrawModelEx(model, position, axis, part.rotationDegrees, scale, tint);
     }
 
